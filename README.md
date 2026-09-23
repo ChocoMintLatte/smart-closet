@@ -61,9 +61,11 @@ smart-closet/
 │   │   └── main.dart         # Flutter 진입점
 │   └── pubspec.yaml
 ├── docs/                     # 시스템 문서
+│   ├── REQUIREMENTS.md       # 기능/비기능 요구사항 정의서
 │   ├── ARCHITECTURE.md       # 아키텍처 및 파이프라인
 │   ├── ERD.md                # 데이터베이스 ERD
-│   └── API_SPEC.md           # API 명세서
+│   ├── API_SPEC.md           # API 명세서
+│   └── IMPLEMENTATION_PLAN_10WEEKS.md # 10주 구현 로드맵 (WBS)
 ├── docker-compose.yml        # PostgreSQL & Backend 컨테이너 환경
 └── README.md
 ```
