@@ -1,5 +1,5 @@
 name: smart_closet
-description: "스마트 디지털 옷장 및 날씨 기반 코디 추천 모바일 애플리케이션"
+description: "스마트 디지털 옷장 및 날씨 기반 코디 추천 모바일 애플리케이션 (Hybrid Local-First)"
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -10,6 +10,10 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_riverpod: ^2.5.1
+  sqflite: ^2.3.2
+  path_provider: ^2.1.2
+  path: ^1.9.0
+  uuid: ^4.3.3
   dio: ^5.4.1
   image_picker: ^1.0.7
   camera: ^0.10.5+9

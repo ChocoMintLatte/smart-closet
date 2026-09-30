@@ -1,0 +1,98 @@
+import 'dart:io';
+import 'dart:typed_data';
+import 'package:dio/dio.dart';
+import '../constants/api_constants.dart';
+
+/// Network Client for Stateless AI Worker & Weather Proxy (Hybrid Local-First)
+class ApiService {
+  late final Dio _dio;
+
+  ApiService() {
+    _dio = Dio(
+      BaseOptions(
+        baseUrl: ApiConstants.baseUrl,
+        connectTimeout: const Duration(seconds: 10),
+        receiveTimeout: const Duration(seconds: 20),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+      ),
+    );
+  }
+
+  Dio get client => _dio;
+
+  // 1. Health Check
+  Future<Response> checkHealth() async {
+    return await _dio.get(ApiConstants.health);
+  }
+
+  // 2. Stateless AI: Background Removal + Attribute Tagging (v2.0 Core)
+  Future<Response> segmentAndTag(File file) async {
+    String fileName = file.path.split(Platform.pathSeparator).last;
+    FormData formData = FormData.fromMap({
+      "file": await MultipartFile.fromFile(file.path, filename: fileName),
+    });
+
+    return await _dio.post(
+      ApiConstants.aiSegmentAndTag,
+      data: formData,
+      options: Options(contentType: 'multipart/form-data'),
+    );
+  }
+
+  // 3. Stateless AI: Pure Transparent PNG Binary Stream
+  Future<Uint8List> removeBackground(File file) async {
+    String fileName = file.path.split(Platform.pathSeparator).last;
+    FormData formData = FormData.fromMap({
+      "file": await MultipartFile.fromFile(file.path, filename: fileName),
+    });
+
+    Response<List<int>> response = await _dio.post<List<int>>(
+      ApiConstants.aiRemoveBg,
+      data: formData,
+      options: Options(
+        responseType: ResponseType.bytes,
+        contentType: 'multipart/form-data',
+      ),
+    );
+
+    return Uint8List.fromList(response.data!);
+  }
+
+  // 4. Weather Proxy & 8 Temperature Brackets
+  Future<Response> getCurrentWeather({double lat = 37.5665, double lon = 126.9780}) async {
+    return await _dio.get(
+      ApiConstants.currentWeather,
+      queryParameters: {'lat': lat, 'lon': lon},
+    );
+  }
+
+  // 5. Backward compatibility alias for previous UI flows
+  Future<Response> uploadClothesImage(File file) async {
+    return await segmentAndTag(file);
+  }
+
+  // Legacy API fallbacks (retained to prevent breakage in older screens before Week 3/4 refactors)
+  Future<Response> getClothes({String? category, String? season}) async {
+    Map<String, dynamic> params = {};
+    if (category != null && category.isNotEmpty) params['category'] = category;
+    if (season != null && season.isNotEmpty) params['season'] = season;
+    return await _dio.get(ApiConstants.clothes, queryParameters: params);
+  }
+
+  Future<Response> createClothes(Map<String, dynamic> data) async {
+    return await _dio.post(ApiConstants.clothes, data: data);
+  }
+
+  Future<Response> getOutfits() async {
+    return await _dio.get(ApiConstants.outfits);
+  }
+
+  Future<Response> createOutfit(Map<String, dynamic> data) async {
+    return await _dio.post(ApiConstants.outfits, data: data);
+  }
+}
+
+final apiService = ApiService();
