@@ -4,6 +4,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import HTMLResponse
 
 from app.core.config import settings
 from app.core.database import init_db
@@ -58,6 +59,7 @@ async def root():
     return {
         "message": "Smart Digital Closet Stateless AI & Weather Worker is running",
         "docs_url": "/docs",
+        "dashboard_url": "/dashboard",
         "version": "2.0.0",
         "architecture": "Hybrid Local-First",
     }
@@ -71,3 +73,11 @@ async def health_check():
         "version": "2.0.0",
         "rembg_available": background_removal_service._rembg_available,
     }
+
+
+@app.get("/dashboard", response_class=HTMLResponse)
+async def get_dashboard():
+    html_path = Path(__file__).parent / "templates" / "dashboard.html"
+    if html_path.exists():
+        return HTMLResponse(content=html_path.read_text(encoding="utf-8"))
+    return HTMLResponse(content="<h1>Dashboard Template Not Found</h1>", status_code=404)
