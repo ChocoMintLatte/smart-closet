@@ -1,3 +1,4 @@
+import os
 import io
 import sys
 import sqlite3
@@ -76,11 +77,25 @@ async def run_all_tests() -> Dict[str, Any]:
     Runs pytest test suites and returns parsed results for visual dashboard.
     """
     python_exe = sys.executable
-    backend_dir = Path(__file__).resolve().parents[3]
+    current_file = Path(__file__).resolve()
+    
+    # Dynamically find the backend directory containing 'tests'
+    backend_dir = None
+    for p in current_file.parents:
+        if (p / "tests").is_dir():
+            backend_dir = p
+            break
+    if not backend_dir:
+        backend_dir = current_file.parents[4]
+
+    tests_dir = backend_dir / "tests"
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(backend_dir)
 
     result = subprocess.run(
-        [python_exe, "-m", "pytest", "tests/", "-v", "--tb=short"],
+        [python_exe, "-m", "pytest", str(tests_dir), "-v", "--tb=short"],
         cwd=str(backend_dir),
+        env=env,
         capture_output=True,
         text=True,
         encoding="utf-8",
