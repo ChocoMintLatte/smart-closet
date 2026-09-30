@@ -44,18 +44,22 @@ class RecommendationEngine:
         """
         Calculates color harmony score (0-40) and returns harmony type and reason.
         """
-        c1 = color1.capitalize() if color1 else "Black"
-        c2 = color2.capitalize() if color2 else "Black"
+        # Standardize color keys case-insensitively
+        c1 = next((k for k in list(HARMONY_RULES.keys()) + list(NEUTRALS) if k.lower() == (color1 or "").lower()), color1)
+        c2 = next((k for k in list(HARMONY_RULES.keys()) + list(NEUTRALS) if k.lower() == (color2 or "").lower()), color2)
 
         if c1 in NEUTRALS or c2 in NEUTRALS:
             return 38, "모노크롬 / 뉴트럴 조화", f"{c1}과 {c2}의 실패 없는 깔끔하고 세련된 뉴트럴 조합입니다."
 
         rules1 = HARMONY_RULES.get(c1, {})
-        if c2 in rules1.get("tone_on_tone", []):
+        tone_on_tone_list = [x.lower() for x in rules1.get("tone_on_tone", [])]
+        comp_list = [x.lower() for x in rules1.get("complementary", [])]
+
+        if c2.lower() in tone_on_tone_list:
             return 40, "톤온톤 (Tone-on-tone)", f"{c1}과 {c2}의 은은하고 안정감 있는 톤온톤 스타일링입니다."
-        if c2 in rules1.get("complementary", []):
+        if c2.lower() in comp_list:
             return 39, "포인트 보색 조화", f"{c1}과 {c2}의 대비를 활용한 트렌디한 포인트 코디입니다."
-        if c1 == c2:
+        if c1.lower() == c2.lower():
             return 35, "셋업 / 원톤 조화", f"상하의 {c1} 통일감으로 깔끔한 실루엣을 연출합니다."
 
         return 28, "캐주얼 매칭", f"{c1}과 {c2}의 자연스러운 데일리 조합입니다."

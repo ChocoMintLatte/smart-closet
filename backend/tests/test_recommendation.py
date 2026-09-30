@@ -1,3 +1,4 @@
+from datetime import datetime
 import pytest
 from app.models.clothes import Clothes
 from app.services.recommendation_engine import recommendation_engine
@@ -26,6 +27,7 @@ def test_temperature_brackets():
 
 
 def test_pair_recommendation_filtering():
+    now = datetime.utcnow()
     top = Clothes(
         clothes_id=1,
         user_id=1,
@@ -34,7 +36,8 @@ def test_pair_recommendation_filtering():
         color="Navy",
         season="봄/가을",
         style_tags="캐주얼,미니멀",
-        image_url="/test.jpg"
+        image_url="/test.jpg",
+        created_at=now,
     )
     bottom = Clothes(
         clothes_id=2,
@@ -44,7 +47,8 @@ def test_pair_recommendation_filtering():
         color="Beige",
         season="사계절",
         style_tags="미니멀",
-        image_url="/test2.jpg"
+        image_url="/test2.jpg",
+        created_at=now,
     )
     same_top = Clothes(
         clothes_id=3,
@@ -54,7 +58,8 @@ def test_pair_recommendation_filtering():
         color="Gray",
         season="가을",
         style_tags="스트릿",
-        image_url="/test3.jpg"
+        image_url="/test3.jpg",
+        created_at=now,
     )
 
     result = recommendation_engine.recommend_pairs_for_item(top, [top, bottom, same_top])
