@@ -90,6 +90,35 @@ class ApiService {
     return await _dio.get(ApiConstants.outfits);
   }
 
+  Future<Response> getMatchingOutfits({required double temperature}) async {
+    return await _dio.get(
+      "${ApiConstants.outfits}/matching",
+      queryParameters: {'temperature': temperature},
+    );
+  }
+
+  Future<Response> getTodayRecommendations({
+    required double temperature,
+    required double feelsLike,
+    required String condition,
+  }) async {
+    return await _dio.post(
+      "/recommendations/today",
+      data: {
+        'temperature': temperature,
+        'feels_like': feelsLike,
+        'weather_condition': condition,
+      },
+    );
+  }
+
+  Future<Response> getPairRecommendations(int clothesId) async {
+    return await _dio.post(
+      "/recommendations/pair",
+      data: {'clothes_id': clothesId},
+    );
+  }
+
   Future<Response> createOutfit(Map<String, dynamic> data) async {
     return await _dio.post(ApiConstants.outfits, data: data);
   }

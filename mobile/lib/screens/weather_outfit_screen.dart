@@ -4,10 +4,10 @@ import '../core/constants/app_colors.dart';
 import '../providers/outfit_provider.dart';
 import '../providers/weather_provider.dart';
 import '../widgets/tag_chip.dart';
-import '../widgets/cloth_card.dart';
+import '../widgets/clothes_image_widget.dart';
 
 class WeatherOutfitScreen extends ConsumerStatefulWidget {
-  const WeatherOutfitScreen({Key? key}) : super(key: key);
+  const WeatherOutfitScreen({super.key});
 
   @override
   ConsumerState<WeatherOutfitScreen> createState() => _WeatherOutfitScreenState();
@@ -99,12 +99,12 @@ class _WeatherOutfitScreenState extends ConsumerState<WeatherOutfitScreen> {
           // List of Outfits
           Expanded(
             child: matchingList.isEmpty
-                ? Center(
+                ? const Center(
                     child: Padding(
-                      padding: const EdgeInsets.all(32.0),
+                      padding: EdgeInsets.all(32.0),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
-                        children: const [
+                        children: [
                           Icon(Icons.wb_sunny_outlined, size: 54, color: AppColors.textMuted),
                           SizedBox(height: 12),
                           Text("해당 기온에 기록된 코디가 없습니다.", style: TextStyle(color: AppColors.textSecondary, fontSize: 16)),
@@ -135,7 +135,7 @@ class _WeatherOutfitScreenState extends ConsumerState<WeatherOutfitScreen> {
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                       decoration: BoxDecoration(
-                                        color: AppColors.accent.withOpacity(0.1),
+                                        color: AppColors.accent.withValues(alpha: 0.1),
                                         borderRadius: BorderRadius.circular(8),
                                       ),
                                       child: Text(
@@ -166,9 +166,10 @@ class _WeatherOutfitScreenState extends ConsumerState<WeatherOutfitScreen> {
                                         borderRadius: BorderRadius.circular(10),
                                         border: Border.all(color: AppColors.cardBorder),
                                       ),
-                                      child: clothes.displayImageUrl.startsWith("http")
-                                          ? Image.network(clothes.displayImageUrl, fit: BoxFit.contain)
-                                          : const Icon(Icons.checkroom),
+                                      child: ClothesImageWidget(
+                                        imagePath: clothes.displayImageUrl,
+                                        fit: BoxFit.contain,
+                                      ),
                                     );
                                   },
                                 ),

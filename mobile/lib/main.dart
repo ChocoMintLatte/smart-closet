@@ -32,7 +32,7 @@ void main() async {
 }
 
 class SmartClosetApp extends StatelessWidget {
-  const SmartClosetApp({Key? key}) : super(key: key);
+  const SmartClosetApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +46,7 @@ class SmartClosetApp extends StatelessWidget {
 }
 
 class MainNavigationScreen extends StatefulWidget {
-  const MainNavigationScreen({Key? key}) : super(key: key);
+  const MainNavigationScreen({super.key});
 
   @override
   State<MainNavigationScreen> createState() => _MainNavigationScreenState();

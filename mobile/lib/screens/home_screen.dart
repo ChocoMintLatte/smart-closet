@@ -7,7 +7,7 @@ import 'clothes_add_screen.dart';
 import 'outfit_canvas_screen.dart';
 
 class HomeScreen extends ConsumerWidget {
-  const HomeScreen({Key? key}) : super(key: key);
+  const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -123,9 +123,9 @@ class HomeScreen extends ConsumerWidget {
                     const SizedBox(height: 28),
 
                     // Weather-based Outfit Recommendation Section
-                    Row(
+                    const Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: const [
+                      children: [
                         Text(
                           "오늘 날씨 맞춤 추천 코디",
                           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
@@ -143,8 +143,8 @@ class HomeScreen extends ConsumerWidget {
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: AppColors.cardBorder),
                         ),
-                        child: Column(
-                          children: const [
+                        child: const Column(
+                          children: [
                             Icon(Icons.checkroom_outlined, size: 48, color: AppColors.textMuted),
                             SizedBox(height: 10),
                             Text(
@@ -181,7 +181,7 @@ class HomeScreen extends ConsumerWidget {
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                         decoration: BoxDecoration(
-                                          color: AppColors.success.withOpacity(0.1),
+                                          color: AppColors.success.withValues(alpha: 0.1),
                                           borderRadius: BorderRadius.circular(12),
                                         ),
                                         child: Text(

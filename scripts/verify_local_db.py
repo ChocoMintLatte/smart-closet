@@ -7,6 +7,7 @@ SQLite 스키마, 외래키 무결성(PRAGMA foreign_keys), CASCADE 연계 삭�
 import sys
 import os
 import sqlite3
+from tempfile import TemporaryDirectory
 from pathlib import Path
 from datetime import datetime
 
@@ -190,4 +191,9 @@ def run_verification():
 
 
 if __name__ == "__main__":
-    run_verification()
+    # This is a SQL simulation, not a test of Dart/sqflite. Never overwrite
+    # the dashboard's sample DB or files in the checkout.
+    with TemporaryDirectory(prefix="smart_closet_schema_") as directory:
+        DB_PATH = Path(directory) / "test.db"
+        SANDBOX_DIR = Path(directory) / "clothes"
+        run_verification()

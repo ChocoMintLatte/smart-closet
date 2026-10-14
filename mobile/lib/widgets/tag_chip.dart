@@ -8,12 +8,12 @@ class TagChip extends StatelessWidget {
   final Color? color;
 
   const TagChip({
-    Key? key,
+    super.key,
     required this.label,
     this.isSelected = false,
     this.onTap,
     this.color,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {

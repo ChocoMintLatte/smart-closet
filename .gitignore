@@ -20,24 +20,37 @@ wheels/
 *.egg
 venv/
 ENV/
+.venv/
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+*.keystore
+*.jks
 
 # Database & Uploads
 *.db
+*.sqlite
 *.sqlite3
 uploads/*
 !uploads/.gitkeep
 
-# Flutter / Dart
+# Flutter / Dart / Android
 .dart_tool/
 .flutter-plugins
 .flutter-plugins-dependencies
 .packages
 build/
+**/build/
 ios/.generated/
-android/.gradle
+android/.gradle/
+**/android/.gradle/
+local.properties
+**/local.properties
 .idea/
 *.iml
+*.log
 
 # OS / Editor
 .DS_Store

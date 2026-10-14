@@ -7,11 +7,11 @@ class WeatherBadge extends StatelessWidget {
   final String? subtitle;
 
   const WeatherBadge({
-    Key? key,
+    super.key,
     required this.temperature,
     required this.weatherCondition,
     this.subtitle,
-  }) : super(key: key);
+  });
 
   IconData _getWeatherIcon(String condition) {
     switch (condition.toLowerCase()) {
@@ -56,7 +56,7 @@ class WeatherBadge extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: _getIconColor(weatherCondition).withOpacity(0.12),
+              color: _getIconColor(weatherCondition).withValues(alpha: 0.12),
               shape: BoxShape.circle,
             ),
             child: Icon(

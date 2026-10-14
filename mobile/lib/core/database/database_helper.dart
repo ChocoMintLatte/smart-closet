@@ -6,28 +6,47 @@ import 'package:sqflite/sqflite.dart';
 /// Manages connection, schema creation, migrations, and foreign key enforcement.
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._init();
-  static Database? _database;
+  Database? _database;
+  Future<Database>? _opening;
+  final DatabaseFactory? _factory;
+  final String? _path;
 
   static const String dbName = 'smart_closet.db';
   static const int dbVersion = 1;
 
-  DatabaseHelper._init();
+  DatabaseHelper._init()
+      : _factory = null,
+        _path = null;
+
+  /// Allows the same production schema to run against an isolated SQLite file.
+  DatabaseHelper.forDatabase(
+      {required DatabaseFactory factory, required String path})
+      : _factory = factory,
+        _path = path;
 
   Future<Database> get database async {
     if (_database != null) return _database!;
-    _database = await _initDB(dbName);
-    return _database!;
+    return _opening ??= _open();
+  }
+
+  Future<Database> _open() async {
+    try {
+      return _database = await _initDB(dbName);
+    } finally {
+      _opening = null;
+    }
   }
 
   Future<Database> _initDB(String fileName) async {
-    final dbPath = await getDatabasesPath();
-    final path = join(dbPath, fileName);
-
-    return await openDatabase(
+    final factory = _factory ?? databaseFactory;
+    final path = _path ?? join(await factory.getDatabasesPath(), fileName);
+    return await factory.openDatabase(
       path,
-      version: dbVersion,
-      onConfigure: _onConfigure,
-      onCreate: _onCreate,
+      options: OpenDatabaseOptions(
+        version: dbVersion,
+        onConfigure: _onConfigure,
+        onCreate: _onCreate,
+      ),
     );
   }
 
@@ -70,7 +89,8 @@ class DatabaseHelper {
       );
     ''');
 
-    await db.execute('CREATE INDEX idx_outfits_created ON outfits(created_at);');
+    await db
+        .execute('CREATE INDEX idx_outfits_created ON outfits(created_at);');
 
     // 3. outfit_clothes (코디-의류 N:M 관계 및 레이어)
     await db.execute('''
@@ -101,11 +121,13 @@ class DatabaseHelper {
       );
     ''');
 
-    await db.execute('CREATE INDEX idx_weather_temp ON outfit_weather(temperature);');
+    await db.execute(
+        'CREATE INDEX idx_weather_temp ON outfit_weather(temperature);');
   }
 
   /// Close the database instance
   Future<void> close() async {
+    if (_opening != null) await _opening;
     final db = _database;
     if (db != null) {
       await db.close();
@@ -115,9 +137,9 @@ class DatabaseHelper {
 
   /// Delete database file (used for testing or resetting data)
   Future<void> deleteDatabaseFile() async {
-    final dbPath = await getDatabasesPath();
-    final path = join(dbPath, dbName);
+    final factory = _factory ?? databaseFactory;
+    final path = _path ?? join(await factory.getDatabasesPath(), dbName);
     await close();
-    await deleteDatabase(path);
+    await factory.deleteDatabase(path);
   }
 }

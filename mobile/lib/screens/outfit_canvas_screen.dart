@@ -5,9 +5,10 @@ import '../models/clothes_item.dart';
 import '../providers/closet_provider.dart';
 import '../providers/outfit_provider.dart';
 import '../providers/weather_provider.dart';
+import '../widgets/clothes_image_widget.dart';
 
 class OutfitCanvasScreen extends ConsumerStatefulWidget {
-  const OutfitCanvasScreen({Key? key}) : super(key: key);
+  const OutfitCanvasScreen({super.key});
 
   @override
   ConsumerState<OutfitCanvasScreen> createState() => _OutfitCanvasScreenState();
@@ -79,9 +80,10 @@ class _OutfitCanvasScreenState extends ConsumerState<OutfitCanvasScreen> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Expanded(
-                                child: item.displayImageUrl.startsWith("http")
-                                    ? Image.network(item.displayImageUrl, fit: BoxFit.contain)
-                                    : const Icon(Icons.checkroom),
+                                child: ClothesImageWidget(
+                                  imagePath: item.displayImageUrl,
+                                  fit: BoxFit.contain,
+                                ),
                               ),
                               Padding(
                                 padding: const EdgeInsets.all(4.0),
@@ -118,9 +120,10 @@ class _OutfitCanvasScreenState extends ConsumerState<OutfitCanvasScreen> {
                   Center(
                     child: Padding(
                       padding: const EdgeInsets.all(8.0),
-                      child: item.displayImageUrl.startsWith("http")
-                          ? Image.network(item.displayImageUrl, fit: BoxFit.contain)
-                          : const Icon(Icons.checkroom, size: 40),
+                      child: ClothesImageWidget(
+                        imagePath: item.displayImageUrl,
+                        fit: BoxFit.contain,
+                      ),
                     ),
                   ),
                   Positioned(

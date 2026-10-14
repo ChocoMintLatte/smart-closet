@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import '../core/constants/app_colors.dart';
 import '../models/clothes_item.dart';
+import 'clothes_image_widget.dart';
 
 class ClothCard extends StatelessWidget {
   final ClothesItem item;
@@ -9,11 +9,11 @@ class ClothCard extends StatelessWidget {
   final bool isSelected;
 
   const ClothCard({
-    Key? key,
+    super.key,
     required this.item,
     this.onTap,
     this.isSelected = false,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +29,7 @@ class ClothCard extends StatelessWidget {
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.02),
+              color: Colors.black.withValues(alpha: 0.02),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -38,30 +38,16 @@ class ClothCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Image Preview (with checker pattern or clean background for transparent PNG)
+            // Image Preview (supports both local sandbox file and network URL)
             Expanded(
               child: ClipRRect(
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
                 child: Container(
                   color: const Color(0xFFF1F5F9), // Light subtle neutral backdrop
-                  child: item.displayImageUrl.startsWith("http")
-                      ? CachedNetworkImage(
-                          imageUrl: item.displayImageUrl,
-                          fit: BoxFit.contain,
-                          placeholder: (context, url) => const Center(
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                          errorWidget: (context, url, error) => const Icon(
-                            Icons.checkroom_rounded,
-                            size: 40,
-                            color: AppColors.textMuted,
-                          ),
-                        )
-                      : const Icon(
-                          Icons.checkroom_rounded,
-                          size: 40,
-                          color: AppColors.textMuted,
-                        ),
+                  child: ClothesImageWidget(
+                    imagePath: item.displayImageUrl,
+                    fit: BoxFit.contain,
+                  ),
                 ),
               ),
             ),
