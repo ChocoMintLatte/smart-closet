@@ -4,13 +4,13 @@
 
 ---
 
-## 현재 구현 상태 (2026-10-07, 3주차 보완)
+## 현재 구현 상태 (2026-10-14, 4주차 AI 파이프라인 및 모바일 연동 완료)
 
-- 구현: 로컬 SQLite 의류 등록·조회·수정·삭제, 카테고리/계절/색상 복합 필터, 샌드박스 사진 저장 및 삭제, 등록 취소·사진 재선택 시 미등록 사진 정리.
-- AI API 연결 실패 시 원본 사진과 수동 속성 입력으로 등록할 수 있습니다. 옷장 조회·수정·삭제는 서버를 호출하지 않습니다.
-- 후속 작업: AI 품질/성능 개선(4주차), 코디 로컬 저장·GPS·날씨 캐싱(5주차), Dart 추천 엔진(6주차), 자유 배치 캔버스·백업·배포(7~10주차).
-- 홈·코디 화면의 기존 서버 기반 코드는 아직 로컬 전환 전입니다. 앱 전체 오프라인 동작이나 실제 기기 구동을 검증한 상태는 아닙니다.
-- 상세 변경 및 검증 범위: [3주차 보고서](docs/WEEK3_REPORT.md).
+- **AI 파이프라인**: 실제 `rembg` (U-Net) 세션 사전 로드 및 단일 슬롯 추론 락(`InferenceSlotManager`) 적용, 입력 검증(최대 15MB, 20M px, 1080px 다운스케일, EXIF 회전 정규화), K-Means(k=3, seed=42) 12색 대표 색상 및 16진수 HEX 매핑, 바운딩 박스 종횡비 기반 참고 카테고리 제안, 통합 무상태 오류 계약(`400/413/415/422/500/503`), 서버 사진 영구 저장 없음.
+- **모바일 옷장 연동**: `ClothesAddScreen` 상태 머신(준비/분석/완료/수동/저장), `CancelToken` 및 요청 세대(`_currentDraftGeneration`) 기반 취소·재시도·사진 교체 경합 방지, 원본/누끼 토글 미리보기, 12색 팔레트 칩 선택, 원자적 PNG 파일 저장(`temp` -> flush -> rename).
+- **데이터베이스 v2 마이그레이션**: SQLite v1→v2 nullable `color_hex TEXT` 컬럼 추가(`ALTER TABLE clothes ADD COLUMN color_hex TEXT;`), 기존 v1 데이터 보존.
+- **검증 및 벤치마크**: 테스트 대역, 실제 모델 검증, Android 에뮬레이터 구동, 36회 벤치마크(p50 530.1ms, p95 585.7ms) 완료. 상세 결과: [4주차 보고서](docs/WEEK4_REPORT.md).
+- **범위 한정**: 날씨 연동 캐싱, OOTD 캔버스, 맞춤형 추천 엔진은 5~6주차 계획에 따라 유지되었습니다.
 
 ## 📌 최종 목표 기능 (미구현 항목 포함)
 
@@ -105,7 +105,11 @@ cp .env.example .env
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 - Swagger UI API 문서 확인: `http://localhost:8000/docs`
-- Redoc API 문서 확인: `http://localhost:8000/redoc`
+- 헬스 체크 확인 (AI 모델 준비 상태):
+  ```bash
+  curl http://localhost:8000/health
+  # 응답: {"status":"healthy","rembg_available":true,"ai_ready":true,"model":"u2net"}
+  ```
 
 ### 2. Docker Compose로 전체 인프라 실행
 
@@ -126,11 +130,22 @@ flutter pub get
 # 정적 분석 및 테스트
 flutter analyze
 flutter test
+
+# Android 에뮬레이터 또는 디바이스 실행 (에뮬레이터 호스트 주소 10.0.2.2)
+flutter run -d <device_id> --dart-define=API_BASE_URL=http://10.0.2.2:8000
 ```
 
-현재 저장소에는 Android/iOS 플랫폼 프로젝트가 포함되어 있지 않습니다. 실기기 실행은 플랫폼 프로젝트 생성, 카메라·사진 접근 권한 및 서버 주소 설정 후 별도로 검증해야 합니다.
+> **참고**: 안드로이드 에뮬레이터에서 호스트 머신의 FastAPI(`localhost:8000`)에 접근할 때는 `http://10.0.2.2:8000`을 사용합니다. 실기기 연결 시에는 PC의 로컬 네트워크 IP(예: `http://192.168.x.x:8000`)를 지정합니다.
 
-### 4. Windows 통합 검증
+### 4. 4주차 AI 파이프라인 벤치마크 실행
+
+서버 기동 후 12종 표준 의류 합성 이미지 및 실제 추론 성능/품질을 평가할 수 있습니다.
+
+```powershell
+python scripts/benchmark_week4.py --url http://127.0.0.1:8000 --runs 3
+```
+
+### 5. Windows 통합 검증
 
 백엔드 의존성과 Flutter 패키지를 설치한 뒤 프로젝트 루트에서 실행합니다.
 

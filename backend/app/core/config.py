@@ -1,5 +1,4 @@
-from typing import List, Union
-from pydantic import AnyHttpUrl, field_validator
+from typing import List
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -21,9 +20,16 @@ class Settings(BaseSettings):
     OPENWEATHER_API_KEY: str = ""
 
     # Storage
-    STORAGE_TYPE: str = "local"  # "local" or "s3"
     UPLOAD_DIR: str = "./uploads"
     BASE_URL: str = "http://localhost:8000"
+
+    # AI & Vision
+    REMBG_MODEL: str = "u2net"
+    AI_MAX_FILE_SIZE: int = 15 * 1024 * 1024  # 15 MiB
+    AI_MAX_REQUEST_SIZE: int = 16 * 1024 * 1024  # 16 MiB
+    AI_MAX_PIXELS: int = 20_000_000
+    AI_MAX_DIMENSION: int = 10_000
+    AI_MIN_FOREGROUND_PIXELS: int = 32
 
     model_config = SettingsConfigDict(
         env_file=".env",

@@ -1,4 +1,4 @@
-from typing import List, Dict, Tuple, Optional
+from typing import List, Dict, Tuple
 from app.models.clothes import Clothes
 from app.schemas.clothes import ClothesResponse
 from app.schemas.recommendation import (

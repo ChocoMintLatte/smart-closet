@@ -6,6 +6,7 @@ class ClothesItem {
   final String category;
   final String? subCategory;
   final String? color;
+  final String? colorHex;
   final String? season;
   final String? material;
   final String? pattern;
@@ -20,6 +21,7 @@ class ClothesItem {
     required this.category,
     this.subCategory,
     this.color,
+    this.colorHex,
     this.season,
     this.material,
     this.pattern,
@@ -42,6 +44,7 @@ class ClothesItem {
       category: map['category'] ?? '상의',
       subCategory: map['sub_category'],
       color: map['color'],
+      colorHex: map['color_hex'],
       season: map['season'],
       material: map['material'],
       pattern: map['pattern'],
@@ -59,6 +62,7 @@ class ClothesItem {
       'category': category,
       'sub_category': subCategory,
       'color': color,
+      'color_hex': colorHex,
       'season': season,
       'material': material,
       'pattern': pattern,
@@ -91,6 +95,7 @@ class DetectedAttributes {
   final String? season;
   final String? pattern;
   final double confidence;
+  final String categorySource;
 
   DetectedAttributes({
     this.category,
@@ -100,6 +105,7 @@ class DetectedAttributes {
     this.season,
     this.pattern,
     this.confidence = 0.0,
+    this.categorySource = 'unavailable',
   });
 
   factory DetectedAttributes.fromJson(Map<String, dynamic> json) {
@@ -111,6 +117,7 @@ class DetectedAttributes {
       season: json['season'],
       pattern: json['pattern'],
       confidence: (json['confidence'] as num?)?.toDouble() ?? 0.0,
+      categorySource: json['category_source'] ?? 'unavailable',
     );
   }
 
@@ -123,6 +130,7 @@ class DetectedAttributes {
       'season': season,
       'pattern': pattern,
       'confidence': confidence,
+      'category_source': categorySource,
     };
   }
 }

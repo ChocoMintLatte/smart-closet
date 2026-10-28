@@ -12,7 +12,7 @@ class DatabaseHelper {
   final String? _path;
 
   static const String dbName = 'smart_closet.db';
-  static const int dbVersion = 1;
+  static const int dbVersion = 2;
 
   DatabaseHelper._init()
       : _factory = null,
@@ -46,6 +46,7 @@ class DatabaseHelper {
         version: dbVersion,
         onConfigure: _onConfigure,
         onCreate: _onCreate,
+        onUpgrade: _onUpgrade,
       ),
     );
   }
@@ -53,6 +54,13 @@ class DatabaseHelper {
   /// Ensure foreign key constraints are enforced in SQLite
   Future<void> _onConfigure(Database db) async {
     await db.execute('PRAGMA foreign_keys = ON;');
+  }
+
+  /// Upgrade database schema across versions
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await db.execute('ALTER TABLE clothes ADD COLUMN color_hex TEXT;');
+    }
   }
 
   /// Create local SQLite tables and indexes conforming to ERD.md v2.0
@@ -66,6 +74,7 @@ class DatabaseHelper {
         category TEXT NOT NULL,
         sub_category TEXT,
         color TEXT,
+        color_hex TEXT,
         season TEXT,
         material TEXT,
         pattern TEXT,

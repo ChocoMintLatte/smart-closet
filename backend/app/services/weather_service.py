@@ -1,4 +1,4 @@
-from typing import Tuple, List, Dict
+from typing import Tuple, List
 import httpx
 from app.core.config import settings
 from app.schemas.weather import WeatherCurrentResponse

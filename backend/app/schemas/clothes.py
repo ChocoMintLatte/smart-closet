@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional, List
+from typing import Optional
 from pydantic import BaseModel, ConfigDict
 
 
@@ -46,6 +46,7 @@ class DetectedAttributes(BaseModel):
     season: Optional[str] = None
     pattern: Optional[str] = None
     confidence: float = 0.0
+    category_source: Optional[str] = "unavailable"
 
 
 class ImageUploadResponse(BaseModel):

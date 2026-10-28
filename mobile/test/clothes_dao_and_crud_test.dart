@@ -14,6 +14,7 @@ void main() {
         category: '상의',
         subCategory: '오버핏 맨투맨',
         color: 'Navy',
+        colorHex: '#141E46',
         season: '봄, 가을',
         material: '코튼 100%',
         pattern: '무지',
@@ -30,10 +31,12 @@ void main() {
       expect(map['category'], equals('상의'));
       expect(map['sub_category'], equals('오버핏 맨투맨'));
       expect(map['color'], equals('Navy'));
+      expect(map['color_hex'], equals('#141E46'));
 
       final restored = ClothesItem.fromMap(map);
       expect(restored.clothesId, equals(42));
       expect(restored.subCategory, equals('오버핏 맨투맨'));
+      expect(restored.colorHex, equals('#141E46'));
       expect(restored.cleanImagePath, equals(item.cleanImagePath));
       expect(restored.displayImageUrl, equals(item.displayImageUrl));
     });

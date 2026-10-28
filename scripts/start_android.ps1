@@ -1,5 +1,5 @@
 param(
-    [string]$AvdName = 'SmartCloset_API_30_x64',
+    [string]$AvdName = 'Pixel_API_34',
     [switch]$RunApp,
     [switch]$Visible
 )

@@ -22,9 +22,10 @@ erDiagram
         int clothes_id PK "자동 증가 기본키 (AUTOINCREMENT)"
         string image_path "스마트폰 로컬 원본 사진 파일 경로"
         string clean_image_path "스마트폰 로컬 누끼 투명 PNG 경로"
-        string category "대분류 (상의, 하의, 아우터, 신발, 악세서리, 원피스)"
+        string category "대분류 (상의, 하의, 아우터, 신발, 액세서리, 원피스)"
         string sub_category "소분류 (반팔티, 셔츠, 슬랙스, 패딩 등)"
-        string color "대표 색상 (Hex 또는 영문 색상명)"
+        string color "대표 색상명 (12색 표준 팔레트 또는 사용자 자유명)"
+        string color_hex "대표 색상 16진수 코드 (#RRGGBB, v2 추가)"
         string season "착용 가능 계절 (봄, 여름, 가을, 겨울, 사계절)"
         string material "원단 소재 (면, 데님, 울, 린넨, 가죽 등)"
         string pattern "무늬 (단색, 스트라이프, 체크, 그래픽 등)"
@@ -73,6 +74,7 @@ erDiagram
 | `category` | `TEXT` | `NOT NULL` | 대분류 (`상의`, `하의`, `아우터`, `신발`, `악세서리`, `원피스`) |
 | `sub_category` | `TEXT` | `NULL` | 소분류 (예: `옥스포드 셔츠`, `테이퍼드 슬랙스`) |
 | `color` | `TEXT` | `NULL` | 대표 색상 (예: `Sky Blue`, `Navy`, `Black`) |
+| `color_hex` | `TEXT` | `NULL` | 대표 색상 16진수 코드 (예: `#1F2937`, v2 추가) |
 | `season` | `TEXT` | `NULL` | 권장 계절 (`봄`, `여름`, `가을`, `겨울`, `사계절`) |
 | `material` | `TEXT` | `NULL` | 소재 (예: `면`, `울`, `데님`) |
 | `pattern` | `TEXT` | `NULL` | 무늬 (예: `단색`, `스트라이프`, `체크`) |

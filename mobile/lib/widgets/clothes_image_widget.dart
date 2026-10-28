@@ -12,6 +12,7 @@ class ClothesImageWidget extends StatelessWidget {
   final double? height;
   final Widget? placeholder;
   final Widget? fallbackIcon;
+  final LocalFileManager? fileManager;
 
   const ClothesImageWidget({
     super.key,
@@ -21,6 +22,7 @@ class ClothesImageWidget extends StatelessWidget {
     this.height,
     this.placeholder,
     this.fallbackIcon,
+    this.fileManager,
   });
 
   @override
@@ -44,8 +46,10 @@ class ClothesImageWidget extends StatelessWidget {
       );
     }
 
+    final files = fileManager ?? LocalFileManager.instance;
+
     // 2. Synchronous local file resolution
-    final syncFile = LocalFileManager.instance.resolveFileSync(path);
+    final syncFile = files.resolveFileSync(path);
     if (syncFile != null && syncFile.existsSync()) {
       return Image.file(
         syncFile,
@@ -58,7 +62,7 @@ class ClothesImageWidget extends StatelessWidget {
 
     // 3. Asynchronous fallback resolution
     return FutureBuilder<File?>(
-      future: LocalFileManager.instance.resolveFile(path),
+      future: files.resolveFile(path),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return placeholder ??

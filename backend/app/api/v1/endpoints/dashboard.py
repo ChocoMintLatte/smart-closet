@@ -1,13 +1,11 @@
 import os
-import io
 import sys
 import sqlite3
 import subprocess
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List
-from fastapi import APIRouter, Response
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter
 
 router = APIRouter()
 

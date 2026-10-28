@@ -58,6 +58,7 @@ def run_verification():
         category TEXT NOT NULL,
         sub_category TEXT,
         color TEXT,
+        color_hex TEXT,
         season TEXT,
         material TEXT,
         pattern TEXT,

@@ -1,5 +1,4 @@
 from pydantic import BaseModel
-from typing import Optional
 from app.schemas.clothes import DetectedAttributes
 
 
@@ -13,3 +12,5 @@ class HealthResponse(BaseModel):
     service: str
     version: str
     rembg_available: bool
+    ai_ready: bool
+    model: str
