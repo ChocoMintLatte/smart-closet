@@ -3,8 +3,8 @@
 - **프로젝트명**: 스마트 디지털 옷장 및 날씨 기반 코디 추천 시스템
 - **데이터베이스 엔진**: 모바일 온디바이스 SQLite (`sqflite` / `drift`)
 - **아키텍처 유형**: 하이브리드 반 로컬 (Local-First Single User)
-- **문서 버전**: v2.0 (로컬 SQLite 최적화 반영)
-- **최종 갱신일**: 2026-09-23
+- **문서 버전**: v2.1 (5주차 로컬 `OutfitDao` 트랜잭션·스냅샷·삭제 및 조회 정책 반영)
+- **최종 갱신일**: 2026-10-28
 
 ---
 
@@ -182,3 +182,29 @@ CREATE TABLE IF NOT EXISTS outfit_weather (
 
 CREATE INDEX IF NOT EXISTS idx_weather_temp ON outfit_weather(temperature);
 ```
+
+---
+
+## 4. `OutfitDao` 트랜잭션, 스냅샷 불변성 및 삭제·조회 정책 (5주차 확정)
+
+### 4.1. 원자적 트랜잭션 및 검증
+- **저장(`insertOutfit`)**: `outfits`, `outfit_clothes`, 선택적 `outfit_weather`를 단일 SQLite 트랜잭션(`db.transaction`)으로 저장합니다. 중간 실패 시 전체 롤백되어 부분 레코드가 남지 않습니다.
+- **검증 규칙**: 공백이 아닌 이름(`name.trim().isNotEmpty`), 만족도 `1~5`, 최소 1개 이상의 의류, 중복 `clothes_id` 거부, `clothes` 테이블 내 실제 존재 여부를 검증합니다.
+- **수정(`updateOutfit`)**: `outfits` 메타데이터와 `outfit_clothes` 구성 변경을 단일 트랜잭션으로 처리하며, **이름·메모·만족도·의류 구성을 수정하더라도 기존 `outfit_weather` 스냅샷은 현재 날씨로 바꾸지 않고 원본을 보존**합니다.
+
+### 4.2. 날씨 스냅샷 및 시각 규칙
+- **스냅샷 불변성**: 코디 저장 당시 유효한 현재 날씨 값을 복사하여 `outfit_weather`에 박제하며, 이후 날씨가 새로고침되어도 과거 스냅샷은 변경되지 않습니다.
+- **날씨 없이 저장**: 사용자가 ‘날씨 없이 저장’을 선택하거나 유효한 최신 날씨(30분 이내)가 없는 경우 `outfit_weather` 행을 생성하지 않습니다(0℃나 모의값 저장 금지).
+- **시각 구분**: `outfits.created_at` 및 `outfit_weather.created_at`은 **UTC ISO-8601 문자열**로 저장하고, `outfit_weather.recorded_date`는 **사용자 현지 날짜(`YYYY-MM-DD`)**로 저장합니다. 현재 날씨는 오늘 착용 기록에만 저장합니다.
+
+### 4.3. 삭제 및 외래키 정책
+- **코디 삭제**: `outfits` 삭제 시 `ON DELETE CASCADE`로 `outfit_clothes` 매핑과 `outfit_weather` 날씨 기록만 삭제되며, **`clothes` 의류 레코드와 로컬 샌드박스의 원본·누끼 사진은 보존**됩니다.
+- **의류 삭제**: `clothes` 삭제 시 `ON DELETE CASCADE`로 `outfit_clothes` 매핑에서만 제거되고, **남은 `outfits` 코디와 `outfit_weather` 날씨 기록은 유지**됩니다. 모든 구성 의류가 삭제된 코디 기록(`items.isEmpty`)도 화면에서 오류 없이 `"구성 의류가 옷장에서 삭제되었습니다."`로 안내됩니다.
+
+### 4.4. 기온별 과거 코디 조회 및 정렬 기준
+- **기온 범위 검색**: `outfit_weather.temperature BETWEEN (target - 3.5) AND (target + 3.5)`로 **양 끝 경계(`±3.5℃`)를 포함**하여 검색합니다.
+- **날씨 없는 코디 분리**: 날씨 스냅샷이 없는 코디는 기온 검색에서 제외되고, 일반 전체 코디 목록(`getAllOutfits`)에서는 정상 표시됩니다.
+- **일관된 정렬 기준**:
+  - 일반 코디 목록: `outfits.created_at DESC, outfits.outfit_id DESC`
+  - 기온별 과거 코디: `outfits.rating DESC, outfits.created_at DESC, outfits.outfit_id DESC`
+  - 코디 구성 의류: `outfit_clothes.z_index DESC, outfit_clothes.clothes_id ASC`

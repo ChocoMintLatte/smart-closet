@@ -109,18 +109,18 @@ class LocalFileManager {
 
     RandomAccessFile? raf;
     try {
-      raf = tempFile.openSync(mode: FileMode.write);
-      raf.writeFromSync(imageBytes);
-      raf.flushSync();
-    } finally {
-      if (raf != null) {
-        try {
-          raf.closeSync();
-        } catch (_) {}
+      try {
+        raf = tempFile.openSync(mode: FileMode.write);
+        raf.writeFromSync(imageBytes);
+        raf.flushSync();
+      } finally {
+        if (raf != null) {
+          try {
+            raf.closeSync();
+          } catch (_) {}
+        }
       }
-    }
 
-    try {
       tempFile.renameSync(targetFile.path);
       return p.posix.join(clothesDirName, targetFileName);
     } catch (e) {

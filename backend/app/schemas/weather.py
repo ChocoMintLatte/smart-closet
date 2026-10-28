@@ -12,6 +12,11 @@ class WeatherCurrentResponse(BaseModel):
     wind_speed: float
     temperature_bracket: str
     recommended_categories: list[str]
+    observed_at: str
+    fetched_at: str
+    cache_expires_at: str
+    cached: bool = False
+    location_name: Optional[str] = None
 
 
 class OutfitWeatherBase(BaseModel):

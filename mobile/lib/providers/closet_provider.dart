@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/database/clothes_dao.dart';
 import '../models/clothes_item.dart';
+import 'outfit_provider.dart';
 
 const _unchanged = Object();
 
@@ -11,22 +13,27 @@ class ClosetState {
   final String? selectedSeason;
   final String? selectedColor;
   final String? errorMessage;
+  final int mutationVersion;
 
-  ClosetState(
-      {this.items = const [],
-      this.isLoading = false,
-      this.selectedCategory,
-      this.selectedSeason,
-      this.selectedColor,
-      this.errorMessage});
+  ClosetState({
+    this.items = const [],
+    this.isLoading = false,
+    this.selectedCategory,
+    this.selectedSeason,
+    this.selectedColor,
+    this.errorMessage,
+    this.mutationVersion = 0,
+  });
 
-  ClosetState copyWith(
-          {List<ClothesItem>? items,
-          bool? isLoading,
-          Object? selectedCategory = _unchanged,
-          Object? selectedSeason = _unchanged,
-          Object? selectedColor = _unchanged,
-          String? errorMessage}) =>
+  ClosetState copyWith({
+    List<ClothesItem>? items,
+    bool? isLoading,
+    Object? selectedCategory = _unchanged,
+    Object? selectedSeason = _unchanged,
+    Object? selectedColor = _unchanged,
+    String? errorMessage,
+    int? mutationVersion,
+  }) =>
       ClosetState(
         items: items ?? this.items,
         isLoading: isLoading ?? this.isLoading,
@@ -40,15 +47,21 @@ class ClosetState {
             ? this.selectedColor
             : selectedColor as String?,
         errorMessage: errorMessage,
+        mutationVersion: mutationVersion ?? this.mutationVersion,
       );
 }
 
 class ClosetNotifier extends StateNotifier<ClosetState> {
   final ClothesDao _dao;
+  final FutureOr<void> Function()? _onClothesChanged;
   int _requestId = 0;
 
-  ClosetNotifier({ClothesDao? dao, bool loadImmediately = true})
-      : _dao = dao ?? clothesDao,
+  ClosetNotifier({
+    ClothesDao? dao,
+    bool loadImmediately = true,
+    FutureOr<void> Function()? onClothesChanged,
+  })  : _dao = dao ?? clothesDao,
+        _onClothesChanged = onClothesChanged,
         super(ClosetState()) {
     if (loadImmediately) fetchClothes();
   }
@@ -94,10 +107,18 @@ class ClosetNotifier extends StateNotifier<ClosetState> {
         }
         return false;
       }
+      if (mounted) {
+        state = state.copyWith(mutationVersion: state.mutationVersion + 1);
+      }
       await fetchClothes();
+      await _onClothesChanged?.call();
       return true;
     } on ImageCleanupException catch (e) {
+      if (mounted) {
+        state = state.copyWith(mutationVersion: state.mutationVersion + 1);
+      }
       await fetchClothes();
+      await _onClothesChanged?.call();
       if (mounted) state = state.copyWith(errorMessage: e.toString());
       return true;
     } catch (e) {
@@ -119,4 +140,8 @@ class ClosetNotifier extends StateNotifier<ClosetState> {
 }
 
 final closetProvider = StateNotifierProvider<ClosetNotifier, ClosetState>(
-    (ref) => ClosetNotifier());
+  (ref) => ClosetNotifier(
+    onClothesChanged: () =>
+        ref.read(outfitProvider.notifier).refreshAfterClothesChanged(),
+  ),
+);

@@ -4,7 +4,7 @@
 - **아키텍처 모델**: 하이브리드 반 로컬 (Stateless Backend AI Worker)
 - **인증 필요 여부**: 없음 (서버 측 회원가입/로그인 불필요, 누구나 즉시 호출 가능)
 - **데이터 보존 원칙**: **Zero Data Retention** (개인 사진 및 메타데이터를 서버에 영구 저장하지 않음)
-- **문서 버전**: v2.1 (4주차 실측 및 계약 반영)
+- **문서 버전**: v2.2 (4~5주차 실측 및 날씨 프록시·캐시·오류 계약 반영)
 
 > 💡 **안내**: 사용자의 옷장 목록, 코디 조합(OOTD), 착용 일기 등의 모든 CRUD는 **스마트폰 로컬 SQLite**에서 처리되므로 서버 API를 호출하지 않습니다.  
 > 백엔드 API는 오직 모바일에서 처리하기 무거운 **[AI 배경 제거 / 비전 분석]**과 **[날씨 API 키 보안 프록시]**만을 전담합니다.
@@ -118,30 +118,81 @@ AI 파이프라인의 모든 에러는 통일된 JSON 구조로 반환됩니다:
 ## 2. 날씨 프록시 & 브라켓 가공 (Weather Proxy)
 
 ### GET `/api/v1/weather/current`
-- **설명**: 모바일 GPS의 위도/경도를 수신하여, 서버에 안전하게 보관된 OpenWeatherMap API Key로 기상 데이터를 조회하고 한국형 8대 기온 브라켓 및 옷차림 가이드를 반환합니다.
-- **캐싱(Cache)**: 동일 지역 좌표는 서버 메모리에 30분간 캐싱되어 외부 API 호출을 최소화합니다.
+- **설명**: 모바일 GPS의 위도/경도를 수신하여, 서버 환경변수(`OPENWEATHER_API_KEY`)에만 보관된 OpenWeatherMap API Key로 실시간 기상 데이터를 조회하고 연속적인 한국형 8대 기온 브라켓 및 일반 옷차림 안내 문구를 반환합니다.
+- **30분 메모리 캐싱 및 동시 요청 병합(Single-Flight)**:
+  - **캐시 키 및 반올림 정책**: 위도(`lat`)·경도(`lon`)를 소수점 둘째 자리(`round(lat, 2)`, `round(lon, 2)`, 약 1.1km 격자, `-0.0`은 `0.0`으로 정규화)로 반올림한 `(lat_r, lon_r)` 튜플을 캐시 키로 사용합니다.
+  - **TTL 및 성공 전용 캐싱**: 유효시간(TTL)은 **30분(1,800초)**이며, 성공(`200 OK`) 응답만 캐싱하고 오류 응답은 절대 캐싱하지 않습니다.
+  - **최대 크기 제한**: 최대 **128개 지역 엔트리**를 유지하며, 초과 시 만료된 항목을 먼저 정리한 뒤 가장 오래된(LRU) 항목부터 제거합니다.
+  - **동시 요청 중복 방지**: 동일 격자 키에 대한 동시 요청은 키별 비동기 락(`asyncio.Lock`)으로 병합하여 외부 OpenWeatherMap 호출을 단 1회만 수행합니다.
+  - **시각 보존 및 재시작 초기화**: 기상 관측 시각(`observed_at`)과 서버 최초 조회 시각(`fetched_at`)을 구분하며, 캐시 응답(`cached: true`)에서도 원래의 `observed_at`과 `fetched_at`을 그대로 보존합니다. 프로세스 인메모리 캐시이므로 **서버 재시작 시 캐시는 초기화**됩니다.
 
 #### 요청 (Request)
 - **Query Parameters**:
-| 파라미터명 | 타입 | 필수 여부 | 기본값 | 설명 |
+| 파라미터명 | 타입 | 필수 여부 | 기본값 | 검증 규칙 및 설명 |
 |:---|:---|:---:|:---:|:---|
-| `lat` | Float | 선택 | 37.5665 | GPS 위도 (기본값: 서울시청) |
-| `lon` | Float | 선택 | 126.9780 | GPS 경도 (기본값: 서울시청) |
+| `lat` | Float | 선택 | `37.5665` | GPS 위도 (`-90.0 <= lat <= 90.0`, 유한한 숫자 필수, 기본값: 서울시청) |
+| `lon` | Float | 선택 | `126.9780` | GPS 경도 (`-180.0 <= lon <= 180.0`, 유한한 숫자 필수, 기본값: 서울시청) |
 
-#### 응답 (Response)
-- **Status `200 OK`**:
+#### 정상 응답 (Response `200 OK`)
 ```json
 {
   "temperature": 18.2,
   "feels_like": 17.5,
   "weather_condition": "Clear",
-  "description": "맑고 쾌청한 가을 날씨",
+  "description": "맑음",
   "humidity": 52,
   "wind_speed": 1.9,
-  "temperature_bracket": "17~19℃",
-  "recommended_categories": ["맨투맨", "후드티", "바람막이", "가디건", "청바지", "슬랙스"]
+  "temperature_bracket": "17℃ ~ 19℃ (가을/봄)",
+  "recommended_categories": ["얇은 니트", "맨투맨", "가디건", "청바지"],
+  "observed_at": "2026-10-28T04:50:00Z",
+  "fetched_at": "2026-10-28T05:00:00Z",
+  "cache_expires_at": "2026-10-28T05:30:00Z",
+  "cached": false,
+  "location_name": "Seoul"
 }
 ```
+
+| 필드명 | 타입 | 설명 |
+|:---|:---|:---|
+| `temperature` | Float | 실제 기온(℃). 8개 기온 구간 분류의 기준값 |
+| `feels_like` | Float | 체감 기온(℃). 실제 기온과 별도로 표시 |
+| `weather_condition` | String | 기상 상태 요약 (`Clear`, `Clouds`, `Rain`, `Snow` 등) |
+| `description` | String | 한국어 기상 상태 설명 |
+| `humidity` | Integer | 상대 습도 (`0 ~ 100` %) |
+| `wind_speed` | Float | 풍속 (`m/s`, `>= 0.0`) |
+| `temperature_bracket` | String | 연속적인 8개 기온 구간 라벨 |
+| `recommended_categories` | Array\<String\> | 기온 구간별 일반 옷차림 안내 문구 (6주차 온디바이스 추천 엔진과 구분) |
+| `observed_at` | String | 외부 기상 데이터 관측 시각 (UTC ISO-8601) |
+| `fetched_at` | String | 서버가 외부 API로부터 데이터를 조회한 시각 (UTC ISO-8601, 캐시 응답 시에도 최초 조회 시각 유지) |
+| `cache_expires_at` | String | 서버 캐시 및 날씨 유효기간 만료 시각 (`fetched_at + 30분`, UTC ISO-8601) |
+| `cached` | Boolean | 메모리 캐시 적중 여부 (`false`: 신규 외부 조회, `true`: 캐시 응답) |
+| `location_name` | String \| null | 관측 지역명 (선택) |
+
+#### 연속적인 8개 기온 구간 (8 Temperature Brackets)
+모든 유한 실수 기온(`temperature`)이 빈 구간 없이 정확히 하나의 구간에 속하도록 반열린 구간(`[low, high)`)으로 분류합니다:
+
+| 구간 | 조건 (실제 기온 `t`) | `temperature_bracket` | `recommended_categories` |
+|:---:|:---|:---|:---|
+| 1 | `t >= 28℃` | `28℃ 이상 (한여름)` | `["반팔", "민소매", "반바지", "린넨 셔츠", "샌들"]` |
+| 2 | `23℃ <= t < 28℃` | `23℃ ~ 27℃ (초여름/늦봄)` | `["반팔", "얇은 셔츠", "면바지", "반바지"]` |
+| 3 | `20℃ <= t < 23℃` | `20℃ ~ 22℃ (선선한 봄/가을)` | `["긴팔 티", "블라우스", "슬랙스", "얇은 가디건"]` |
+| 4 | `17℃ <= t < 20℃` | `17℃ ~ 19℃ (가을/봄)` | `["얇은 니트", "맨투맨", "가디건", "청바지"]` |
+| 5 | `12℃ <= t < 17℃` | `12℃ ~ 16℃ (환절기 쌀쌀함)` | `["자켓", "가디건", "야상", "청바지", "슬랙스"]` |
+| 6 | `9℃ <= t < 12℃` | `9℃ ~ 11℃ (초겨울/늦가을)` | `["트렌치코트", "자켓", "도톰한 니트", "기모바지"]` |
+| 7 | `5℃ <= t < 9℃` | `5℃ ~ 8℃ (겨울 시작)` | `["울 코트", "가죽 자켓", "히트텍", "니트"]` |
+| 8 | `t < 5℃` | `4℃ 이하 (한겨울 추위)` | `["롱패딩", "숏패딩", "두꺼운 코트", "목도리", "기모 의류"]` |
+
+#### 날씨 프록시 오류 계약 (Error Responses)
+실패를 고정 모의 날씨의 정상 응답(`200 OK`)으로 바꾸지 않으며, `{"detail": {"code": "ERROR_CODE", "message": "사용자 안내 메시지"}}` 형식을 반환합니다. API 키는 응답 및 로그에 절대 노출되지 않습니다.
+
+| HTTP 상태코드 | `code` | 설명 및 앱 동작 |
+|:---|:---|:---|
+| `422 Unprocessable Entity` | `INVALID_COORDINATES` | 위도(`-90~90`)·경도(`-180~180`) 범위 초과, `NaN`/`Inf`, 숫자 파싱 불가 |
+| `503 Service Unavailable` | `WEATHER_API_KEY_MISSING` | 서버 환경변수 `OPENWEATHER_API_KEY` 미설정 |
+| `502 Bad Gateway` | `WEATHER_UPSTREAM_AUTH_ERROR` | 외부 OpenWeatherMap 인증 실패 (`401`/`403`) |
+| `429 Too Many Requests` | `WEATHER_RATE_LIMITED` | 외부 OpenWeatherMap 호출 한도 초과 (`429`) |
+| `504 Gateway Timeout` | `WEATHER_UPSTREAM_TIMEOUT` | 외부 기상 서비스 요청 타임아웃 (`5.0초`) |
+| `502 Bad Gateway` | `WEATHER_UPSTREAM_ERROR` | 외부 서버 오류, 네트워크 단절, 비정상 JSON 또는 필수 기상 필드 누락/손상 |
 
 ---
 

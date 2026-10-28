@@ -138,6 +138,11 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
             status_code=422,
             content={"detail": {"code": "VALIDATION_ERROR", "message": "요청 형식이 올바르지 않습니다."}},
         )
+    if request.url.path.startswith(f"{settings.API_V1_STR}/weather/current"):
+        return JSONResponse(
+            status_code=422,
+            content={"detail": {"code": "INVALID_COORDINATES", "message": "유효하지 않은 위도·경도 좌표입니다."}},
+        )
     return JSONResponse(
         status_code=422,
         content={"detail": exc.errors()},

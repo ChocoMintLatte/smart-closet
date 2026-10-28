@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/constants/app_colors.dart';
 import '../models/clothes_item.dart';
 import '../providers/closet_provider.dart';
 import '../widgets/cloth_card.dart';
 import '../widgets/clothes_image_widget.dart';
 import '../widgets/tag_chip.dart';
 import 'clothes_add_screen.dart';
+import 'outfit_canvas_screen.dart';
 
 class ClosetScreen extends ConsumerStatefulWidget {
   const ClosetScreen({super.key});
@@ -20,6 +22,9 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
   final _colorController = TextEditingController();
   Timer? _searchTimer;
 
+  bool _selectionMode = false;
+  final Set<int> _selectedIds = <int>{};
+
   @override
   void initState() {
     super.initState();
@@ -31,6 +36,47 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
     _searchTimer?.cancel();
     _colorController.dispose();
     super.dispose();
+  }
+
+  void _toggleSelectionMode() {
+    setState(() {
+      _selectionMode = !_selectionMode;
+      _selectedIds.clear();
+    });
+  }
+
+  void _toggleSelectItem(ClothesItem item) {
+    setState(() {
+      if (!_selectedIds.remove(item.clothesId)) {
+        _selectedIds.add(item.clothesId);
+      }
+    });
+  }
+
+  Future<void> _openSaveOutfitModal(List<ClothesItem> allItems) async {
+    final selected =
+        allItems.where((i) => _selectedIds.contains(i.clothesId)).toList();
+    if (selected.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('최소 1개 이상의 의류를 선택해 주세요.')),
+      );
+      return;
+    }
+
+    final saved = await showOutfitSaveModal(
+      context,
+      selectedClothes: selected,
+    );
+    if (!mounted) return;
+    if (saved == true) {
+      setState(() {
+        _selectionMode = false;
+        _selectedIds.clear();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('선택한 의류로 코디를 저장했습니다.')),
+      );
+    }
   }
 
   Future<void> _delete(ClothesItem item) async {
@@ -116,16 +162,26 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
         state.selectedSeason != null ||
         (state.selectedColor?.isNotEmpty ?? false);
     return Scaffold(
-      appBar: AppBar(title: const Text('내 디지털 옷장'), actions: [
-        IconButton(
-            tooltip: '필터 초기화',
-            icon: const Icon(Icons.filter_alt_off_outlined),
-            onPressed: () {
-              _searchTimer?.cancel();
-              _colorController.clear();
-              notifier.clearFilters();
-            }),
-      ]),
+      appBar: AppBar(
+        title: Text(_selectionMode ? '코디할 옷 선택 (${_selectedIds.length})' : '내 디지털 옷장'),
+        actions: [
+          IconButton(
+            tooltip: _selectionMode ? '코디 선택 취소' : '코디 선택',
+            icon: Icon(
+              _selectionMode ? Icons.close_rounded : Icons.style_outlined,
+            ),
+            onPressed: _toggleSelectionMode,
+          ),
+          IconButton(
+              tooltip: '필터 초기화',
+              icon: const Icon(Icons.filter_alt_off_outlined),
+              onPressed: () {
+                _searchTimer?.cancel();
+                _colorController.clear();
+                notifier.clearFilters();
+              }),
+        ],
+      ),
       body: Column(children: [
         SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -215,10 +271,73 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
                                     mainAxisSpacing: 14,
                                     childAspectRatio: 0.75),
                             itemCount: state.items.length,
-                            itemBuilder: (context, i) => ClothCard(
-                                item: state.items[i],
-                                onTap: () => _showItemDetail(state.items[i]))),
+                            itemBuilder: (context, i) {
+                              final item = state.items[i];
+                              final isSelected =
+                                  _selectedIds.contains(item.clothesId);
+                              return Stack(
+                                children: [
+                                  Positioned.fill(
+                                    child: ClothCard(
+                                      item: item,
+                                      onTap: () => _selectionMode
+                                          ? _toggleSelectItem(item)
+                                          : _showItemDetail(item),
+                                    ),
+                                  ),
+                                  if (_selectionMode)
+                                    Positioned(
+                                      top: 8,
+                                      right: 8,
+                                      child: GestureDetector(
+                                        onTap: () => _toggleSelectItem(item),
+                                        child: CircleAvatar(
+                                          radius: 13,
+                                          backgroundColor: isSelected
+                                              ? AppColors.accent
+                                              : Colors.black38,
+                                          child: Icon(
+                                            isSelected
+                                                ? Icons.check
+                                                : Icons.add,
+                                            size: 16,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              );
+                            }),
                   )),
+        if (_selectionMode)
+          SafeArea(
+            top: false,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(top: BorderSide(color: AppColors.cardBorder)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '선택됨: ${_selectedIds.length}벌',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  FilledButton.icon(
+                    onPressed: _selectedIds.isEmpty
+                        ? null
+                        : () => _openSaveOutfitModal(state.items),
+                    icon: const Icon(Icons.save_outlined, size: 18),
+                    label: const Text('코디 저장 모달 열기'),
+                  ),
+                ],
+              ),
+            ),
+          ),
       ]),
     );
   }
