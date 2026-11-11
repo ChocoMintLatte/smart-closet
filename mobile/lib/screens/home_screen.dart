@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/constants/app_colors.dart';
+import '../models/recommendation_result.dart';
+import '../providers/recommendation_provider.dart';
 import '../providers/weather_provider.dart';
+import '../widgets/clothes_image_widget.dart';
 import '../widgets/weather_badge.dart';
 import 'clothes_add_screen.dart';
 import 'outfit_canvas_screen.dart';
@@ -16,15 +19,166 @@ class HomeScreen extends ConsumerWidget {
     return '$hh:$mm';
   }
 
+  Widget _buildTemperatureSourceBadge({
+    required TemperatureSource source,
+  }) {
+    Color bg;
+    Color border;
+    Color textColor;
+    IconData icon;
+
+    switch (source) {
+      case TemperatureSource.freshWeather:
+        bg = const Color(0xFFE0F2FE);
+        border = const Color(0xFFBAE6FD);
+        textColor = const Color(0xFF0369A1);
+        icon = Icons.cloud_outlined;
+        break;
+      case TemperatureSource.staleWeather:
+        bg = const Color(0xFFFEF3C7);
+        border = const Color(0xFFFDE68A);
+        textColor = const Color(0xFF92400E);
+        icon = Icons.history_rounded;
+        break;
+      case TemperatureSource.manualInput:
+        bg = const Color(0xFFEDE9FE);
+        border = const Color(0xFFDDD6FE);
+        textColor = const Color(0xFF6D28D9);
+        icon = Icons.edit_note_rounded;
+        break;
+      case TemperatureSource.none:
+        bg = const Color(0xFFF3F4F6);
+        border = const Color(0xFFE5E7EB);
+        textColor = const Color(0xFF4B5563);
+        icon = Icons.device_thermostat_outlined;
+        break;
+    }
+
+    return Container(
+      key: const ValueKey('temperature_source_badge'),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: textColor),
+          const SizedBox(width: 4),
+          Text(
+            source.badgeLabel,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: textColor,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showManualTemperatureDialog(
+    BuildContext context,
+    WidgetRef ref, {
+    double? initialValue,
+  }) async {
+    final controller = TextEditingController(
+      text: initialValue != null ? initialValue.toStringAsFixed(1) : '20.0',
+    );
+    String? errorText;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text("기온 직접 입력"),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                "날씨 정보가 없거나 원하는 기온에 맞춰 추천받으려면 기온을 숫자로 입력해 주세요.",
+                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const ValueKey('manual_temp_input_field'),
+                controller: controller,
+                autofocus: true,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                  signed: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: "기온 (°C)",
+                  hintText: "예: 18.5",
+                  errorText: errorText,
+                  suffixText: "°C",
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text("취소"),
+            ),
+            FilledButton(
+              key: const ValueKey('manual_temp_submit_button'),
+              onPressed: () {
+                final parsed = double.tryParse(controller.text.trim());
+                if (parsed == null || parsed.isNaN || parsed.isInfinite) {
+                  setDialogState(() {
+                    errorText = "유효한 숫자를 입력해 주세요.";
+                  });
+                  return;
+                }
+                if (parsed < -50 || parsed > 50) {
+                  setDialogState(() {
+                    errorText = "-50°C에서 50°C 사이를 입력해 주세요.";
+                  });
+                  return;
+                }
+                ref
+                    .read(recommendationProvider.notifier)
+                    .setManualTemperature(parsed);
+                Navigator.pop(ctx);
+              },
+              child: const Text("적용"),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final weatherState = ref.watch(weatherProvider);
     final weather = weatherState.currentWeather;
-    final recommendations = weatherState.todayRecommendations;
-    final notifier = ref.read(weatherProvider.notifier);
-    final isExpired =
-        weather != null && weather.isExpired(now: notifier.currentNow);
+    final recommendationState = ref.watch(recommendationProvider);
+    final todayResult = recommendationState.todayResult;
+    final weatherNotifier = ref.read(weatherProvider.notifier);
+
+    final isExpired = weather != null &&
+        weather.isExpired(now: weatherNotifier.currentNow);
     final isStaleOrExpired = weatherState.isStale || isExpired;
+
+    final effectiveSource = todayResult?.temperatureSource ??
+        (recommendationState.isUsingManualTemperature
+            ? TemperatureSource.manualInput
+            : (weather != null
+                ? (isStaleOrExpired
+                    ? TemperatureSource.staleWeather
+                    : TemperatureSource.freshWeather)
+                : TemperatureSource.none));
+    final effectiveTemp = todayResult?.referenceTemperature ??
+        (recommendationState.isUsingManualTemperature
+            ? recommendationState.manualTemperature
+            : weather?.temperature);
 
     return Scaffold(
       appBar: AppBar(
@@ -35,14 +189,26 @@ class HomeScreen extends ConsumerWidget {
             icon: const Icon(Icons.refresh_rounded),
             onPressed: weatherState.isLoading
                 ? null
-                : () => notifier.fetchWeatherAndRecommendations(),
+                : () async {
+                    await weatherNotifier.fetchWeatherAndRecommendations();
+                    await ref
+                        .read(recommendationProvider.notifier)
+                        .refreshRecommendations();
+                  },
           )
         ],
       ),
       body: (weatherState.isLoading && weather == null)
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
-              onRefresh: () => notifier.fetchWeatherAndRecommendations(),
+              onRefresh: () async {
+                await Future.wait([
+                  weatherNotifier.fetchWeatherAndRecommendations(),
+                  ref
+                      .read(recommendationProvider.notifier)
+                      .refreshRecommendations(),
+                ]);
+              },
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(16),
@@ -99,7 +265,7 @@ class HomeScreen extends ConsumerWidget {
                                   label: const Text("내 위치 다시 시도"),
                                   onPressed: weatherState.isLoading
                                       ? null
-                                      : () => notifier.fetchWeather(
+                                      : () => weatherNotifier.fetchWeather(
                                             useSeoulFallback: false,
                                           ),
                                 ),
@@ -108,7 +274,8 @@ class HomeScreen extends ConsumerWidget {
                                   label: const Text("서울 기본 위치로 조회"),
                                   onPressed: weatherState.isLoading
                                       ? null
-                                      : () => notifier.fetchWeatherForSeoulDefault(),
+                                      : () => weatherNotifier
+                                          .fetchWeatherForSeoulDefault(),
                                 ),
                               ],
                             ),
@@ -310,11 +477,11 @@ class HomeScreen extends ConsumerWidget {
 
                     const SizedBox(height: 28),
 
-                    // Weather-based Outfit Recommendation Section
-                    const Row(
+                    // Recommendation Section Header
+                    Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
+                        const Text(
                           "오늘 날씨 맞춤 추천 코디",
                           style: TextStyle(
                             fontSize: 18,
@@ -322,35 +489,137 @@ class HomeScreen extends ConsumerWidget {
                             color: AppColors.textPrimary,
                           ),
                         ),
+                        if (recommendationState.isUsingManualTemperature)
+                          TextButton.icon(
+                            key: const ValueKey('use_current_weather_button'),
+                            onPressed: () => ref
+                                .read(recommendationProvider.notifier)
+                                .useCurrentWeather(),
+                            icon: const Icon(Icons.wb_sunny_outlined, size: 16),
+                            label: const Text(
+                              "현재 날씨 사용",
+                              style: TextStyle(fontSize: 12),
+                            ),
+                          ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
 
-                    if (recommendations.isEmpty)
+                    // Temperature Source Info & Manual Temperature Trigger
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _buildTemperatureSourceBadge(
+                          source: effectiveSource,
+                        ),
+                        if (effectiveSource == TemperatureSource.manualInput &&
+                            effectiveTemp != null)
+                          Text(
+                            "${effectiveTemp.toStringAsFixed(1)}°C",
+                            key: const ValueKey('effective_temperature_text'),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        OutlinedButton.icon(
+                          key: const ValueKey('manual_temp_button'),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          onPressed: () => _showManualTemperatureDialog(
+                            context,
+                            ref,
+                            initialValue: effectiveTemp,
+                          ),
+                          icon: const Icon(Icons.thermostat_outlined, size: 14),
+                          label: Text(
+                            recommendationState.isUsingManualTemperature
+                                ? "기온 변경"
+                                : "기온 직접 입력",
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+
+                    if (recommendationState.isLoading && todayResult == null)
+                      const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(32),
+                          child: CircularProgressIndicator(),
+                        ),
+                      )
+                    else if (todayResult == null || !todayResult.hasRecommendations)
                       Container(
+                        key: const ValueKey('insufficient_recommendations_container'),
                         width: double.infinity,
-                        padding: const EdgeInsets.all(28),
+                        padding: const EdgeInsets.all(24),
                         decoration: BoxDecoration(
                           color: AppColors.surface,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: AppColors.cardBorder),
                         ),
-                        child: const Column(
+                        child: Column(
                           children: [
-                            Icon(
+                            const Icon(
                               Icons.checkroom_outlined,
                               size: 48,
                               color: AppColors.textMuted,
                             ),
-                            SizedBox(height: 10),
+                            const SizedBox(height: 10),
                             Text(
-                              "등록된 옷이 2벌 이상일 때\n날씨 맞춤 코디 조합이 자동 추천됩니다.",
+                              todayResult?.message ??
+                                  "추천을 위해 상의와 하의가 각각 1벌 이상 필요합니다.",
                               textAlign: TextAlign.center,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 color: AppColors.textSecondary,
                                 fontSize: 13,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
+                            if (todayResult != null &&
+                                todayResult.missingCategories.isNotEmpty) ...[
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 6,
+                                children: todayResult.missingCategories
+                                    .map(
+                                      (c) => Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFFEF2F2),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          border: Border.all(
+                                            color: const Color(0xFFFECACA),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          "$c 필요",
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: Color(0xFFDC2626),
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                              ),
+                            ],
                           ],
                         ),
                       )
@@ -358,12 +627,18 @@ class HomeScreen extends ConsumerWidget {
                       ListView.separated(
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
-                        itemCount: recommendations.length,
+                        itemCount: todayResult.outfits.length,
                         separatorBuilder: (context, index) =>
                             const SizedBox(height: 14),
                         itemBuilder: (context, index) {
-                          final rec = recommendations[index];
+                          final rec = todayResult.outfits[index];
                           return Card(
+                            key: ValueKey('recommendation_card_$index'),
+                            elevation: 1,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              side: const BorderSide(color: AppColors.cardBorder),
+                            ),
                             child: Padding(
                               padding: const EdgeInsets.all(16),
                               child: Column(
@@ -373,12 +648,33 @@ class HomeScreen extends ConsumerWidget {
                                     mainAxisAlignment:
                                         MainAxisAlignment.spaceBetween,
                                     children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.primary
+                                              .withValues(alpha: 0.1),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          "Top ${index + 1}",
+                                          style: const TextStyle(
+                                            color: AppColors.primary,
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
                                       Expanded(
                                         child: Text(
                                           rec.title,
                                           style: const TextStyle(
                                             fontWeight: FontWeight.w700,
-                                            fontSize: 16,
+                                            fontSize: 15,
                                           ),
                                         ),
                                       ),
@@ -398,13 +694,76 @@ class HomeScreen extends ConsumerWidget {
                                           style: const TextStyle(
                                             color: AppColors.success,
                                             fontWeight: FontWeight.w700,
-                                            fontSize: 12,
+                                            fontSize: 13,
                                           ),
                                         ),
                                       ),
                                     ],
                                   ),
                                   const SizedBox(height: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF8FAFC),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: const Color(0xFFE2E8F0),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      "기온 ${rec.breakdown.weatherContribution.round()}/40 · 색상 ${rec.breakdown.colorContribution.round()}/40 · 선호 ${rec.breakdown.userContribution.round()}/20",
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: Color(0xFF475569),
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    child: Row(
+                                      children: rec.items.map((item) {
+                                        return Container(
+                                          margin:
+                                              const EdgeInsets.only(right: 12),
+                                          width: 72,
+                                          child: Column(
+                                            children: [
+                                              ClipRRect(
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                                child: SizedBox(
+                                                  width: 64,
+                                                  height: 64,
+                                                  child: ClothesImageWidget(
+                                                    imagePath:
+                                                        item.displayImageUrl,
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                item.subCategory ??
+                                                    item.category,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                textAlign: TextAlign.center,
+                                                style: const TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w500,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                      }).toList(),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
                                   Text(
                                     rec.colorHarmony,
                                     style: const TextStyle(
@@ -420,6 +779,36 @@ class HomeScreen extends ConsumerWidget {
                                       color: AppColors.accent,
                                     ),
                                   ),
+                                  if (rec.missingInfo.isNotEmpty) ...[
+                                    const SizedBox(height: 8),
+                                    Wrap(
+                                      spacing: 6,
+                                      children: rec.missingInfo.map((info) {
+                                        return Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFFFFBEB),
+                                            borderRadius:
+                                                BorderRadius.circular(6),
+                                            border: Border.all(
+                                              color: const Color(0xFFFDE68A),
+                                            ),
+                                          ),
+                                          child: Text(
+                                            info,
+                                            style: const TextStyle(
+                                              fontSize: 10,
+                                              color: Color(0xFFB45309),
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        );
+                                      }).toList(),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),

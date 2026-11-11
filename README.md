@@ -4,12 +4,14 @@
 
 ---
 
-## 현재 구현 상태 (2026-10-28, 5주차 날씨 연동 및 OOTD 로컬 아카이빙 완료)
+## 현재 구현 상태 (2026-11-04, 6주차 온디바이스 코디 추천 엔진 및 최소 UI 연동 완료)
 
+- **6주차 온디바이스 코디 추천 엔진**: 순수 Dart 기반 색상 조화 계산(`ColorHarmonyService`: RGB→HSL 직접 변환, 무채색 임계값, 대칭성 보장 6대 조화 유형, 미상 50점 보장), 8구간 기온 적합도(`TemperatureSuitabilityService`: B1~B8 기온 구간, 복합 계절 토큰 정규화, 세부 카테고리 보정, 17℃ 미만 아우터 누락 감점/상한), OOTD 만족도(1~5점) 0~100 정규화 선호도 반영, `0.4*weather + 0.4*color + 0.2*user` 단일 가중식 composite score, 결정론적 Top 3 풀착장 추천 및 1:1 의류 페어링 추천(최대 8개). 상세 결과: [6주차 설계서](docs/WEEK6_DESIGN.md), [6주차 보고서](docs/WEEK6_REPORT.md).
+- **6주차 독립 Provider 및 최소 UI 연동**: `recommendationProvider`(`ClothesDao.getAll()` 무필터 전체 옷장 조회로 화면 필터와 완전 분리, 세대 번호 `_requestId` 경합 방지, 4대 기온 출처 `freshWeather/staleWeather/manualInput/none` 분류, 수동 기온 유지 및 '현재 날씨 사용' 복귀, 외부 추천 API 호출 0회), `HomeScreen` Top 3 카드(총점, 기여도 `X/40 · Y/40 · Z/20`, 썸네일/명칭, 추천 사유, 부족 정보 배지), 부족 상태 안내 메시지/배지, 기온 직접 입력 다이얼로그, `ClosetScreen` 의류 상세 내 '페어링 추천 보기' 버튼 및 1:1 페어링 바텀시트, 15벌/50벌 재현 벤치마크(`recommendation_benchmark_test.dart`).
 - **5주차 날씨 프록시 및 30분 캐싱**: `GET /api/v1/weather/current` 위도·경도 유한성 및 범위(`-90~90`, `-180~180`) 검증, 구분 가능한 오류 코드(`INVALID_COORDINATES`, `WEATHER_API_KEY_MISSING`, `WEATHER_UPSTREAM_AUTH_ERROR`, `WEATHER_RATE_LIMITED`, `WEATHER_UPSTREAM_TIMEOUT`, `WEATHER_UPSTREAM_ERROR`), 소수점 둘째 자리 좌표 반올림 기반 30분(1,800초) 인메모리 캐시(최대 128개, 성공 응답 전용, 동시 요청 Single-Flight 병합, 관측 시각 `observed_at` 및 최초 조회 시각 `fetched_at` 보존, 서버 재시작 시 캐시 초기화), 빈틈없는 반열린 구간(`[low, high)`) 연속 8개 기온 브라켓 분류, 모의 날씨 폴백 제거 및 API 키 로그 노출 차단.
 - **5주차 모바일 위치·날씨 및 OOTD 로컬 아카이빙**: `LocationService`(GPS 권한 거부/영구 거부/위치 서비스 꺼짐/타임아웃 처리 및 서울 기본 위치 조회·표시), 날씨 조회와 서버 추천 API 호출 분리, `stale`(갱신 실패 시 이전 데이터 표시)·30분 유효기간 만료 판정(만료/오래된 날씨 자동 저장 차단), `OutfitDao` 단일 트랜잭션 저장·수정·삭제, 날씨 스냅샷 불변성 및 ‘날씨 없이 저장’ 지원, 기준 기온 `±3.5℃`(양 끝 포함) 로컬 과거 코디 조회 및 날씨 상태 필터, 코디 삭제 시 의류·사진 보존 및 의류 삭제 시 코디 유지 안내. 상세 결과: [5주차 설계서](docs/WEEK5_DESIGN.md), [5주차 보고서](docs/WEEK5_REPORT.md).
 - **4주차 AI 파이프라인 및 모바일 연동**: 실제 `rembg` (U-Net) 세션 사전 로드 및 단일 슬롯 추론 락(`InferenceSlotManager`), 입력 검증(최대 15MB, 20M px, 1080px 다운스케일, EXIF 회전 정규화), K-Means(k=3, seed=42) 12색 대표 색상 및 16진수 HEX 매핑, 바운딩 박스 종횡비 기반 참고 카테고리 제안, 통합 무상태 오류 계약(`400/413/415/422/500/503`), SQLite v1→v2 마이그레이션. 상세 결과: [4주차 보고서](docs/WEEK4_REPORT.md).
-- **범위 한정**: 온디바이스 색상 조화 추천 엔진(6주차), 홈 디자인 고도화(7주차), 자유 드래그&드롭 배치 캔버스(8주차)는 이후 주차 계획에 따라 진행됩니다.
+- **범위 한정**: 홈 디자인 고도화(7주차), 자유 드래그&드롭 배치 캔버스(8주차)는 이후 주차 계획에 따라 진행됩니다.
 
 ## 📌 최종 목표 기능 (미구현 항목 포함)
 
@@ -144,7 +146,16 @@ flutter run -d <device_id> --dart-define=API_BASE_URL=http://10.0.2.2:8000
 python scripts/benchmark_week4.py --url http://127.0.0.1:8000 --runs 3
 ```
 
-### 5. Windows 통합 검증
+### 5. 6주차 온디바이스 추천 엔진 벤치마크 실행
+
+15벌 및 50벌 고정 데이터셋에 대한 예열 20회, 반복 200회 순수 엔진 계산 시간과 UI 렌더링 지연을 측정합니다.
+
+```powershell
+cd mobile
+flutter test --no-pub test/recommendation_benchmark_test.dart
+```
+
+### 6. Windows 통합 검증
 
 백엔드 의존성과 Flutter 패키지를 설치한 뒤 프로젝트 루트에서 실행합니다.
 
