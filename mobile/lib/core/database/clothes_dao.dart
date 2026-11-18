@@ -1,5 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 import '../../models/clothes_item.dart';
+import '../constants/app_colors.dart';
 import '../storage/local_file_manager.dart';
 import 'database_helper.dart';
 
@@ -58,14 +59,20 @@ class ClothesDao {
       whereArgs.add('사계절');
     }
 
-    if (color != null && color.isNotEmpty) {
-      whereClauses.add("color LIKE ? ESCAPE '\\'");
-      final escaped = color
-          .trim()
-          .replaceAll('\\', '\\\\')
-          .replaceAll('%', '\\%')
-          .replaceAll('_', '\\_');
-      whereArgs.add('%$escaped%');
+    if (color != null && color.trim().isNotEmpty) {
+      final terms = AppColorTokens.searchTermsFor(color);
+      if (terms.isNotEmpty) {
+        final subClauses = <String>[];
+        for (final term in terms) {
+          subClauses.add("color LIKE ? ESCAPE '\\'");
+          final escaped = term
+              .replaceAll('\\', '\\\\')
+              .replaceAll('%', '\\%')
+              .replaceAll('_', '\\_');
+          whereArgs.add('%$escaped%');
+        }
+        whereClauses.add('(${subClauses.join(' OR ')})');
+      }
     }
 
     final String? whereString =

@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import '../core/constants/app_colors.dart';
 import '../core/network/api_service.dart';
 import '../core/storage/local_file_manager.dart';
 import '../core/storage/clothes_image_draft.dart';
@@ -11,6 +12,8 @@ import '../models/clothes_item.dart';
 import '../models/ai_analysis_result.dart';
 import '../providers/closet_provider.dart';
 import '../widgets/clothes_image_widget.dart';
+import '../widgets/color_palette_selector.dart';
+import '../widgets/tag_chip.dart';
 
 enum AddScreenState {
   idle,
@@ -43,7 +46,8 @@ class ClothesAddScreen extends ConsumerStatefulWidget {
 
 class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
   late final ImagePicker _picker = widget.picker ?? ImagePicker();
-  late final LocalFileManager _files = widget.fileManager ?? LocalFileManager.instance;
+  late final LocalFileManager _files =
+      widget.fileManager ?? LocalFileManager.instance;
   late final ApiService _api;
   late final ClothesImageDraft _draft;
 
@@ -73,21 +77,6 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
 
   static const _categories = ['상의', '하의', '아우터', '신발', '액세서리', '원피스'];
   static const _seasons = ['봄', '여름', '가을', '겨울', '사계절'];
-
-  static const Map<String, String> _palette = {
-    'Black': '#1E1E1E',
-    'White': '#F5F5F5',
-    'Gray': '#808080',
-    'Navy': '#141E46',
-    'Blue': '#2864C8',
-    'Beige': '#E1CDAA',
-    'Brown': '#784628',
-    'Khaki': '#6B7A3C',
-    'Green': '#228B22',
-    'Red': '#C82828',
-    'Pink': '#FFB6C1',
-    'Yellow': '#FFD700',
-  };
 
   bool get _editing => widget.item != null;
 
@@ -176,7 +165,9 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _state = _originalPath != null ? AddScreenState.manual : AddScreenState.idle;
+          _state = _originalPath != null
+              ? AddScreenState.manual
+              : AddScreenState.idle;
           _statusMessage = null;
         });
         _message('사진을 준비하지 못했습니다: $e');
@@ -184,7 +175,8 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
     }
   }
 
-  Future<void> _onPhotoSelected(File sourceFile, {AddScreenState prevState = AddScreenState.idle}) async {
+  Future<void> _onPhotoSelected(File sourceFile,
+      {AddScreenState prevState = AddScreenState.idle}) async {
     final newOriginal = await _draft.saveOriginal(sourceFile);
     if (!mounted || newOriginal == null) {
       if (mounted) {
@@ -242,7 +234,8 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
         throw StateError('Original image file not found in sandbox');
       }
 
-      final AiAnalysisResult result = await _api.segmentAndTag(file, cancelToken: token);
+      final AiAnalysisResult result =
+          await _api.segmentAndTag(file, cancelToken: token);
 
       if (_requestGeneration != currentGen || !mounted) {
         return;
@@ -271,7 +264,8 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
       setState(() {
         _cleanPath = cleanPath;
         _showCleanPreview = cleanPath != null;
-        _state = cleanPath != null ? AddScreenState.ready : AddScreenState.manual;
+        _state =
+            cleanPath != null ? AddScreenState.ready : AddScreenState.manual;
         _statusMessage = null;
 
         // Apply attributes without overwriting user-edited fields
@@ -293,6 +287,12 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
           }
         }
 
+        if (!_dirtyFields.contains('season')) {
+          if (attrs.season != null && _seasons.contains(attrs.season)) {
+            _season = attrs.season!;
+          }
+        }
+
         _formVersion++;
       });
     } on DioException catch (e) {
@@ -301,13 +301,15 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
       if (CancelToken.isCancel(e)) {
         setState(() {
           _state = AddScreenState.manual;
-          _statusMessage = '분석이 취소되었습니다. 원본 사진으로 직접 등록하거나 다시 시도할 수 있습니다.';
+          _statusMessage =
+              '분석이 취소되었습니다. 원본 사진으로 직접 등록하거나 다시 시도할 수 있습니다.';
         });
         _message('분석이 취소되었습니다.');
       } else {
         setState(() {
           _state = AddScreenState.manual;
-          _statusMessage = 'AI 분석을 완료하지 못했습니다. 원본 사진으로 직접 등록하거나 다시 시도할 수 있습니다.';
+          _statusMessage =
+              'AI 분석을 완료하지 못했습니다. 원본 사진으로 직접 등록하거나 다시 시도할 수 있습니다.';
         });
         _message('AI 분석에 실패했습니다. 원본 사진으로 등록할 수 있습니다.');
       }
@@ -315,7 +317,8 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
       if (_requestGeneration != currentGen || !mounted) return;
       setState(() {
         _state = AddScreenState.manual;
-        _statusMessage = 'AI 분석 중 오류가 발생했습니다. 원본 사진으로 직접 등록하거나 다시 시도할 수 있습니다.';
+        _statusMessage =
+            'AI 분석 중 오류가 발생했습니다. 원본 사진으로 직접 등록하거나 다시 시도할 수 있습니다.';
       });
       _message('분석 오류: $e');
     }
@@ -327,7 +330,8 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
       _requestGeneration++;
       setState(() {
         _state = AddScreenState.manual;
-        _statusMessage = '분석이 취소되었습니다. 원본 사진으로 직접 등록하거나 다시 시도할 수 있습니다.';
+        _statusMessage =
+            '분석이 취소되었습니다. 원본 사진으로 직접 등록하거나 다시 시도할 수 있습니다.';
       });
     }
   }
@@ -351,6 +355,7 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
   Future<void> _save() async {
     if (_state == AddScreenState.saving || _originalPath == null) return;
 
+    final previousState = _state;
     setState(() => _state = AddScreenState.saving);
 
     final previous = widget.item;
@@ -384,9 +389,16 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
       _message(_editing ? '의류 정보를 수정했습니다.' : '로컬 옷장에 등록했습니다.');
       Navigator.pop(context, true);
     } else {
-      setState(() => _state = AddScreenState.ready);
+      setState(() {
+        _state = previousState == AddScreenState.manual
+            ? AddScreenState.manual
+            : (_cleanPath != null
+                ? AddScreenState.ready
+                : AddScreenState.manual);
+      });
       _message(
-        ref.read(closetProvider).errorMessage ?? '저장하지 못했습니다. 다시 시도해 주세요.',
+        ref.read(closetProvider).errorMessage ??
+            '저장하지 못했습니다. 다시 시도해 주세요.',
       );
     }
   }
@@ -406,19 +418,119 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
             if (fieldKey != null) _dirtyFields.add(fieldKey);
             onChanged(v);
           },
-          enabled: _state != AddScreenState.saving && _state != AddScreenState.analyzing,
+          enabled: _state != AddScreenState.saving &&
+              _state != AddScreenState.analyzing,
         ),
       );
+
+  Widget _buildStateBanner() {
+    IconData icon;
+    Color bg;
+    Color border;
+    Color textColor;
+    String title;
+    String desc;
+
+    switch (_state) {
+      case AddScreenState.idle:
+        icon = Icons.camera_alt_outlined;
+        bg = const Color(0xFFF1F5F9);
+        border = const Color(0xFFCBD5E1);
+        textColor = const Color(0xFF334155);
+        title = '사진 대기';
+        desc = '카메라 촬영 또는 갤러리 선택';
+        break;
+      case AddScreenState.preparing:
+        icon = Icons.hourglass_top_rounded;
+        bg = const Color(0xFFEFF6FF);
+        border = const Color(0xFFBFDBFE);
+        textColor = const Color(0xFF1D4ED8);
+        title = '사진 준비';
+        desc = '선택한 이미지 전처리 중';
+        break;
+      case AddScreenState.analyzing:
+        icon = Icons.auto_awesome_rounded;
+        bg = const Color(0xFFEFF6FF);
+        border = const Color(0xFFBFDBFE);
+        textColor = const Color(0xFF1D4ED8);
+        title = 'AI 분석 진행 중';
+        desc = '배경 분리 및 색상 자동 분석';
+        break;
+      case AddScreenState.ready:
+        icon = Icons.check_circle_outline_rounded;
+        bg = const Color(0xFFF0FDF4);
+        border = const Color(0xFFBBF7D0);
+        textColor = const Color(0xFF15803D);
+        title = '속성 확인 및 보정';
+        desc = _cleanPath != null ? '배경 제거 완료' : '속성을 확인해 주세요';
+        break;
+      case AddScreenState.manual:
+        icon = Icons.edit_note_rounded;
+        bg = const Color(0xFFFFFBEB);
+        border = const Color(0xFFFDE68A);
+        textColor = const Color(0xFFB45309);
+        title = '수동 등록 모드';
+        desc = '직접 속성 입력 및 보정';
+        break;
+      case AddScreenState.saving:
+        icon = Icons.save_outlined;
+        bg = const Color(0xFFF5F3FF);
+        border = const Color(0xFFDDD6FE);
+        textColor = const Color(0xFF6D28D9);
+        title = '옷장 저장 중';
+        desc = '로컬 데이터베이스에 저장 중';
+        break;
+    }
+
+    return Container(
+      key: const ValueKey('add_state_banner'),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: textColor),
+          const SizedBox(width: 8),
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: textColor,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              desc,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                color: textColor.withValues(alpha: 0.85),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _buildPhotoArea() {
     final displayPath = (_showCleanPreview && _cleanPath != null)
         ? _cleanPath!
         : _originalPath;
 
+    final photoHeight = (_cleanPath != null && _originalPath != null) ? 200.0 : 230.0;
+
     return Column(
       children: [
         Container(
-          height: 250,
+          height: photoHeight,
           width: double.infinity,
           decoration: BoxDecoration(
             color: Colors.grey.shade100,
@@ -430,20 +542,24 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
             alignment: Alignment.center,
             children: [
               if (displayPath != null && _state != AddScreenState.preparing)
-                ClothesImageWidget(imagePath: displayPath, fileManager: _files)
+                ClothesImageWidget(
+                    imagePath: displayPath, fileManager: _files)
               else
                 Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.add_a_photo_outlined, size: 56, color: Colors.grey.shade400),
+                    Icon(Icons.add_a_photo_outlined,
+                        size: 56, color: Colors.grey.shade400),
                     const SizedBox(height: 8),
                     Text(
                       '의류 사진을 등록해 주세요',
-                      style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
+                      style:
+                          TextStyle(color: Colors.grey.shade600, fontSize: 14),
                     ),
                   ],
                 ),
-              if (_state == AddScreenState.preparing || _state == AddScreenState.analyzing)
+              if (_state == AddScreenState.preparing ||
+                  _state == AddScreenState.analyzing)
                 Container(
                   color: const Color(0x66000000),
                   child: Center(
@@ -454,7 +570,9 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
                         const SizedBox(height: 16),
                         Text(
                           _statusMessage ?? '처리 중…',
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold),
                           textAlign: TextAlign.center,
                         ),
                         if (_state == AddScreenState.analyzing) ...[
@@ -485,8 +603,10 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
         ),
         if (_cleanPath != null && _originalPath != null) ...[
           const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
             children: [
               ChoiceChip(
                 label: const Text('누끼 이미지'),
@@ -495,7 +615,6 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
                   if (val) setState(() => _showCleanPreview = true);
                 },
               ),
-              const SizedBox(width: 8),
               ChoiceChip(
                 label: const Text('원본 사진'),
                 selected: !_showCleanPreview,
@@ -519,19 +638,21 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
               children: [
                 Text(
                   _statusMessage ?? 'AI 분석이 완료되지 않았습니다.',
-                  style: TextStyle(fontSize: 13, color: Colors.orange.shade900),
+                  style: TextStyle(
+                      fontSize: 13, color: Colors.orange.shade900),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 12,
+                  runSpacing: 8,
                   children: [
                     ElevatedButton.icon(
                       onPressed: _retryAnalysis,
                       icon: const Icon(Icons.refresh),
                       label: const Text('다시 분석'),
                     ),
-                    const SizedBox(width: 12),
                     OutlinedButton.icon(
                       onPressed: () {
                         setState(() {
@@ -558,18 +679,25 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: _categoryConfirmed ? Colors.green.shade50 : Colors.blue.shade50,
+          color:
+              _categoryConfirmed ? Colors.green.shade50 : Colors.blue.shade50,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: _categoryConfirmed ? Colors.green.shade200 : Colors.blue.shade200,
+            color: _categoryConfirmed
+                ? Colors.green.shade200
+                : Colors.blue.shade200,
           ),
         ),
         child: Row(
           children: [
             Icon(
-              _categoryConfirmed ? Icons.check_circle_outline : Icons.info_outline,
+              _categoryConfirmed
+                  ? Icons.check_circle_outline
+                  : Icons.info_outline,
               size: 18,
-              color: _categoryConfirmed ? Colors.green.shade700 : Colors.blue.shade700,
+              color: _categoryConfirmed
+                  ? Colors.green.shade700
+                  : Colors.blue.shade700,
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -579,8 +707,12 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
                     : 'AI 참고용 제안: "$_suggestedCategory" (저장 전 확인 필요)',
                 style: TextStyle(
                   fontSize: 13,
-                  color: _categoryConfirmed ? Colors.green.shade900 : Colors.blue.shade900,
-                  fontWeight: _categoryConfirmed ? FontWeight.bold : FontWeight.normal,
+                  color: _categoryConfirmed
+                      ? Colors.green.shade900
+                      : Colors.blue.shade900,
+                  fontWeight: _categoryConfirmed
+                      ? FontWeight.bold
+                      : FontWeight.normal,
                 ),
               ),
             ),
@@ -603,61 +735,6 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
     return const SizedBox.shrink();
   }
 
-  Widget _buildPaletteSelector() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text('색상 팔레트 선택', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-            if (_colorHex != null)
-              Row(
-                children: [
-                  Container(
-                    width: 16,
-                    height: 16,
-                    decoration: BoxDecoration(
-                      color: Color(int.parse(_colorHex!.replaceFirst('#', '0xFF'))),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.grey.shade400),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Text(_colorHex!, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                ],
-              ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: _palette.entries.map((entry) {
-            final isSelected = _color == entry.key;
-            final hexColor = Color(int.parse(entry.value.replaceFirst('#', '0xFF')));
-            return ChoiceChip(
-              key: ValueKey('chip_${entry.key}'),
-              avatar: CircleAvatar(
-                backgroundColor: hexColor,
-                radius: 7,
-              ),
-              label: Text(entry.key, style: const TextStyle(fontSize: 12)),
-              selected: isSelected,
-              onSelected: _state == AddScreenState.saving || _state == AddScreenState.analyzing
-                  ? null
-                  : (selected) {
-                      if (selected) {
-                        _onColorSelected(entry.key, entry.value);
-                      }
-                    },
-            );
-          }).toList(),
-        ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final canSave = _originalPath != null &&
@@ -671,16 +748,23 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
       child: Scaffold(
         appBar: AppBar(title: Text(_editing ? '의류 정보 수정' : '옷 추가하기')),
         body: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // 1. Status Banner
+              _buildStateBanner(),
+
+              // 2. Photo Area & Previews
               _buildPhotoArea(),
+
               if (!_editing)
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Row(
-                     mainAxisAlignment: MainAxisAlignment.center,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 12,
+                    runSpacing: 8,
                     children: [
                       ElevatedButton.icon(
                         onPressed: _state == AddScreenState.preparing ||
@@ -691,7 +775,6 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
                         icon: const Icon(Icons.camera_alt),
                         label: const Text('카메라'),
                       ),
-                      const SizedBox(width: 12),
                       OutlinedButton.icon(
                         onPressed: _state == AddScreenState.preparing ||
                                 _state == AddScreenState.analyzing ||
@@ -699,24 +782,30 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
                             ? null
                             : () => _pickImage(ImageSource.gallery),
                         icon: const Icon(Icons.photo_library),
-                        label: Text(_originalPath == null ? '갤러리' : '사진 다시 선택'),
+                        label: Text(
+                            _originalPath == null ? '갤러리' : '사진 다시 선택'),
                       ),
                     ],
                   ),
                 ),
-              if (_originalPath != null && _state != AddScreenState.analyzing && _state != AddScreenState.preparing)
+
+              if (_originalPath != null &&
+                  _state != AddScreenState.analyzing &&
+                  _state != AddScreenState.preparing)
                 KeyedSubtree(
                   key: ValueKey(_formVersion),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Divider(height: 32),
+                      const Divider(height: 20),
                       _buildCategorySuggestion(),
                       DropdownButtonFormField<String>(
-                        decoration: const InputDecoration(labelText: '카테고리 *'),
+                        decoration:
+                            const InputDecoration(labelText: '카테고리 *'),
                         initialValue: _category,
                         items: {..._categories, _category}
-                            .map((v) => DropdownMenuItem(value: v, child: Text(v)))
+                            .map((v) => DropdownMenuItem(
+                                value: v, child: Text(v)))
                             .toList(),
                         onChanged: _state == AddScreenState.saving
                             ? null
@@ -735,7 +824,8 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
                           padding: EdgeInsets.only(top: 4, bottom: 4),
                           child: Text(
                             '※ 저장 전 카테고리를 확인하거나 드롭다운에서 직접 선택해 주세요.',
-                            style: TextStyle(color: Colors.orange, fontSize: 12),
+                            style:
+                                TextStyle(color: Colors.orange, fontSize: 12),
                           ),
                         ),
                       const SizedBox(height: 16),
@@ -745,40 +835,114 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
                         (v) => _subCategory = v,
                         fieldKey: 'subCategory',
                       ),
-                      _buildPaletteSelector(),
+
+                      // Color Palette Selection (12 tokens with hex and labels)
+                      ColorPaletteSelector(
+                        chipKeyPrefix: 'chip_',
+                        selectedColor: _color,
+                        selectedHex: _colorHex,
+                        enabled: _state != AddScreenState.saving &&
+                            _state != AddScreenState.analyzing,
+                        allowDeselect: true,
+                        onSelected: (option) {
+                          if (option != null) {
+                            _onColorSelected(option.token, option.hex);
+                          } else {
+                            setState(() {
+                              _color = '';
+                              _colorHex = null;
+                              _dirtyFields.add('color');
+                              _formVersion++;
+                            });
+                          }
+                        },
+                      ),
                       const SizedBox(height: 8),
                       _textField(
                         '색상명 (직접 입력 또는 팔레트 선택)',
                         _color,
                         (v) {
                           _color = v;
-                          // If free text matches a palette color, update hex; otherwise clear
-                          if (_palette.containsKey(v)) {
-                            _colorHex = _palette[v];
+                          final matched =
+                              AppColorTokens.findByTokenOrAlias(v);
+                          if (matched != null) {
+                            _colorHex = matched.hex;
                           } else {
                             _colorHex = null;
                           }
                         },
                         fieldKey: 'color',
                       ),
-                      DropdownButtonFormField<String>(
-                        decoration: const InputDecoration(labelText: '계절'),
-                        initialValue: _season,
-                        items: {..._seasons, _season}
-                            .map((v) => DropdownMenuItem(value: v, child: Text(v)))
-                            .toList(),
-                        onChanged: _state == AddScreenState.saving
-                            ? null
-                            : (v) {
-                                if (v != null) {
-                                  setState(() {
-                                    _season = v;
-                                    _dirtyFields.add('season');
-                                  });
-                                }
-                              },
+
+                      // Season Selection (One-click Chips & Dropdown)
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            '계절 선택',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: _seasons.map((s) {
+                              final isSelected = _season == s;
+                              return TagChip(
+                                key: ValueKey('season_chip_$s'),
+                                label: s,
+                                isSelected: isSelected,
+                                showCheckmark: isSelected,
+                                onTap: (_state == AddScreenState.saving ||
+                                        _state == AddScreenState.analyzing)
+                                    ? null
+                                    : () {
+                                        setState(() {
+                                          _season = s;
+                                          _dirtyFields.add('season');
+                                        });
+                                      },
+                              );
+                            }).toList(),
+                          ),
+                          const SizedBox(height: 8),
+                          DropdownButtonFormField<String>(
+                            decoration:
+                                const InputDecoration(labelText: '계절'),
+                            initialValue: _season,
+                            items: {..._seasons, _season}
+                                .map((v) => DropdownMenuItem(
+                                    value: v, child: Text(v)))
+                                .toList(),
+                            onChanged: (_state == AddScreenState.saving ||
+                                    _state == AddScreenState.analyzing)
+                                ? null
+                                : (v) {
+                                    if (v != null) {
+                                      setState(() {
+                                        _season = v;
+                                        _dirtyFields.add('season');
+                                      });
+                                    }
+                                  },
+                          ),
+                        ],
                       ),
+
                       const SizedBox(height: 16),
+                      // Notice for manual-only attributes
+                      const Text(
+                        '추가 속성 (수동 입력 — AI가 자동 판별하지 않는 항목입니다)',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
                       _textField(
                         '소재',
                         _material,
@@ -809,7 +973,9 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
                                 : _editing
                                     ? '수정 내용 저장'
                                     : '내 옷장에 등록하기',
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                            style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold),
                           ),
                         ),
                       ),
@@ -819,7 +985,8 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
                           child: Center(
                             child: Text(
                               '카테고리를 확인해야 저장할 수 있습니다.',
-                              style: TextStyle(color: Colors.grey, fontSize: 12),
+                              style: TextStyle(
+                                  color: Colors.grey, fontSize: 12),
                             ),
                           ),
                         ),

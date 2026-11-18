@@ -6,8 +6,9 @@ import '../models/clothes_item.dart';
 import '../models/recommendation_result.dart';
 import '../providers/closet_provider.dart';
 import '../providers/recommendation_provider.dart';
-import '../widgets/cloth_card.dart';
 import '../widgets/clothes_image_widget.dart';
+import '../widgets/color_palette_selector.dart';
+import '../widgets/masonry_closet_grid.dart';
 import '../widgets/tag_chip.dart';
 import 'clothes_add_screen.dart';
 import 'outfit_canvas_screen.dart';
@@ -22,10 +23,12 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
   static const _categories = ['전체', '상의', '하의', '아우터', '신발', '액세서리', '원피스'];
   static const _seasons = ['전체', '봄', '여름', '가을', '겨울', '사계절'];
   final _colorController = TextEditingController();
+  final _colorFocusNode = FocusNode();
   Timer? _searchTimer;
 
   bool _selectionMode = false;
-  final Set<int> _selectedIds = <int>{};
+  final Map<int, ClothesItem> _selectedItems = <int, ClothesItem>{};
+  Set<int> get _selectedIds => _selectedItems.keys.toSet();
 
   @override
   void initState() {
@@ -36,6 +39,7 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
   @override
   void dispose() {
     _searchTimer?.cancel();
+    _colorFocusNode.dispose();
     _colorController.dispose();
     super.dispose();
   }
@@ -43,21 +47,25 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
   void _toggleSelectionMode() {
     setState(() {
       _selectionMode = !_selectionMode;
-      _selectedIds.clear();
+      _selectedItems.clear();
     });
   }
 
   void _toggleSelectItem(ClothesItem item) {
     setState(() {
-      if (!_selectedIds.remove(item.clothesId)) {
-        _selectedIds.add(item.clothesId);
+      if (_selectedItems.remove(item.clothesId) == null) {
+        _selectedItems[item.clothesId] = item;
       }
     });
   }
 
-  Future<void> _openSaveOutfitModal(List<ClothesItem> allItems) async {
-    final selected =
-        allItems.where((i) => _selectedIds.contains(i.clothesId)).toList();
+  Future<void> _openSaveOutfitModal(List<ClothesItem> visibleItems) async {
+    for (final item in visibleItems) {
+      if (_selectedItems.containsKey(item.clothesId)) {
+        _selectedItems[item.clothesId] = item;
+      }
+    }
+    final selected = _selectedItems.values.toList();
     if (selected.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('최소 1개 이상의 의류를 선택해 주세요.')),
@@ -73,7 +81,7 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
     if (saved == true) {
       setState(() {
         _selectionMode = false;
-        _selectedIds.clear();
+        _selectedItems.clear();
       });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('선택한 의류로 코디를 저장했습니다.')),
@@ -101,6 +109,9 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
     final success =
         await ref.read(closetProvider.notifier).deleteClothes(item.clothesId);
     if (!mounted) return;
+    if (success) {
+      setState(() => _selectedItems.remove(item.clothesId));
+    }
     final error = ref.read(closetProvider).errorMessage;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(error ?? (success ? '의류와 사진을 삭제했습니다.' : '삭제하지 못했습니다.'))));
@@ -425,6 +436,14 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
     final filtered = state.selectedCategory != null ||
         state.selectedSeason != null ||
         (state.selectedColor?.isNotEmpty ?? false);
+
+    // Keep color controller synced with state when external filter changes (chip/reset)
+    if (!_colorFocusNode.hasFocus &&
+        _colorController.text != (state.selectedColor ?? '') &&
+        !(_searchTimer?.isActive ?? false)) {
+      _colorController.text = state.selectedColor ?? '';
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -447,68 +466,209 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
               }),
         ],
       ),
-      body: Column(children: [
-        SingleChildScrollView(
+      body: Column(
+        children: [
+          // 1. Category Tabs (Horizontal Scroll)
+          SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Row(
-                children: _categories
-                    .map((category) => Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: TagChip(
-                              label: category,
-                              isSelected:
-                                  (state.selectedCategory ?? '전체') == category,
-                              onTap: () => notifier.fetchClothes(
-                                  category:
-                                      category == '전체' ? null : category)),
-                        ))
-                    .toList())),
-        Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(children: [
-              SizedBox(
-                  width: 115,
-                  child: DropdownButtonFormField<String>(
-                      key: ValueKey(state.selectedSeason),
-                      decoration: const InputDecoration(labelText: '계절'),
-                      initialValue: state.selectedSeason ?? '전체',
-                      items: _seasons
-                          .map(
-                              (s) => DropdownMenuItem(value: s, child: Text(s)))
-                          .toList(),
-                      onChanged: (s) =>
-                          notifier.fetchClothes(season: s == '전체' ? null : s))),
-              const SizedBox(width: 12),
-              Expanded(
-                  child: TextField(
-                      controller: _colorController,
-                      decoration: const InputDecoration(
-                          labelText: '색상 검색',
-                          hintText: '예: Navy',
-                          prefixIcon: Icon(Icons.search)),
-                      onChanged: (value) {
-                        _searchTimer?.cancel();
-                        _searchTimer =
-                            Timer(const Duration(milliseconds: 250), () {
-                          if (mounted) {
-                            notifier.fetchClothes(
-                                color:
-                                    value.trim().isEmpty ? null : value.trim());
-                          }
-                        });
-                      })),
-            ])),
-        if (state.errorMessage != null)
+              children: _categories.map((category) {
+                final isSelected =
+                    (state.selectedCategory ?? '전체') == category;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: TagChip(
+                    label: category,
+                    isSelected: isSelected,
+                    showCheckmark: isSelected && category != '전체',
+                    onTap: () => notifier.fetchClothes(
+                      category: category == '전체' ? null : category,
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+
+          // 2. Season Filter Chips (Horizontal Scroll)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Row(
+              children: _seasons.map((season) {
+                final isSelected =
+                    (state.selectedSeason ?? '전체') == season;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: TagChip(
+                    key: ValueKey('season_filter_chip_$season'),
+                    label: season,
+                    isSelected: isSelected,
+                    showCheckmark: isSelected && season != '전체',
+                    onTap: () => notifier.fetchClothes(
+                      season: season == '전체' ? null : season,
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+
+          // 3. Color Palette Filter Chips (Horizontal Scroll)
           Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: ColorPaletteSelector(
+              chipKeyPrefix: 'color_filter_chip_',
+              selectedColor: state.selectedColor,
+              allowDeselect: true,
+              showAllChip: true,
+              showHeader: false,
+              isHorizontal: true,
+              onSelected: (option) {
+                _searchTimer?.cancel();
+                final token = option?.token;
+                _colorController.text = token ?? '';
+                notifier.fetchClothes(color: token);
+              },
+            ),
+          ),
+
+          // 4. Free-text Color Search Field
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _colorController,
+              builder: (context, value, _) {
+                return TextField(
+                  controller: _colorController,
+                  focusNode: _colorFocusNode,
+                  decoration: InputDecoration(
+                    labelText: '색상 검색',
+                    hintText: '예: Navy, 차콜, 검정',
+                    prefixIcon: const Icon(Icons.search, size: 20),
+                    suffixIcon: value.text.isNotEmpty
+                        ? IconButton(
+                            tooltip: '색상 검색어 지우기',
+                            icon: const Icon(Icons.clear, size: 18),
+                            onPressed: () {
+                              _searchTimer?.cancel();
+                              _colorController.clear();
+                              notifier.fetchClothes(color: null);
+                            },
+                          )
+                        : null,
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
+                  ),
+                  onChanged: (text) {
+                    _searchTimer?.cancel();
+                    _searchTimer =
+                        Timer(const Duration(milliseconds: 250), () {
+                      if (mounted) {
+                        notifier.fetchClothes(
+                          color: text.trim().isEmpty ? null : text.trim(),
+                        );
+                      }
+                    });
+                  },
+                );
+              },
+            ),
+          ),
+
+          // 5. Filter Summary & Result Count Bar
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Row(
+              children: [
+                Text(
+                  '총 ${state.items.length}벌',
+                  key: const ValueKey('closet_result_count'),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        if (state.selectedCategory != null)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: TagChip(
+                              key: const ValueKey('active_filter_category'),
+                              label: '카테고리: ${state.selectedCategory} ✕',
+                              isSelected: true,
+                              onTap: () =>
+                                  notifier.fetchClothes(category: null),
+                            ),
+                          ),
+                        if (state.selectedSeason != null)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: TagChip(
+                              key: const ValueKey('active_filter_season'),
+                              label: '계절: ${state.selectedSeason} ✕',
+                              isSelected: true,
+                              onTap: () =>
+                                  notifier.fetchClothes(season: null),
+                            ),
+                          ),
+                        if (state.selectedColor != null &&
+                            state.selectedColor!.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: TagChip(
+                              key: const ValueKey('active_filter_color'),
+                              label:
+                                  '색상: ${AppColorTokens.displayLabel(state.selectedColor!)} ✕',
+                              isSelected: true,
+                              onTap: () {
+                                _searchTimer?.cancel();
+                                _colorController.clear();
+                                notifier.fetchClothes(color: null);
+                              },
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (filtered)
+                  TextButton(
+                    onPressed: () {
+                      _searchTimer?.cancel();
+                      _colorController.clear();
+                      notifier.clearFilters();
+                    },
+                    child: const Text('필터 초기화',
+                        style: TextStyle(fontSize: 12)),
+                  ),
+              ],
+            ),
+          ),
+
+          if (state.errorMessage != null)
+            Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(children: [
-                Expanded(child: Text(state.errorMessage!)),
-                TextButton(
+              child: Row(
+                children: [
+                  Expanded(child: Text(state.errorMessage!)),
+                  TextButton(
                     onPressed: () => notifier.fetchClothes(),
-                    child: const Text('다시 시도'))
-              ])),
-        Expanded(
+                    child: const Text('다시 시도'),
+                  )
+                ],
+              ),
+            ),
+
+          // 6. Clothing Items List / Masonry Grid
+          Expanded(
             child: state.isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : RefreshIndicator(
@@ -517,93 +677,102 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
                         ? ListView(
                             physics: const AlwaysScrollableScrollPhysics(),
                             children: [
-                                const SizedBox(height: 80),
-                                const Icon(Icons.checkroom_outlined, size: 56),
-                                const SizedBox(height: 16),
-                                Text(
-                                    filtered
-                                        ? '조건에 맞는 의류가 없습니다.'
-                                        : '등록된 의류가 없습니다. 사진을 추가해 보세요.',
-                                    textAlign: TextAlign.center),
-                              ])
-                        : GridView.builder(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: const EdgeInsets.all(16),
-                            gridDelegate:
-                                const SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount: 2,
-                                    crossAxisSpacing: 14,
-                                    mainAxisSpacing: 14,
-                                    childAspectRatio: 0.75),
-                            itemCount: state.items.length,
-                            itemBuilder: (context, i) {
-                              final item = state.items[i];
-                              final isSelected =
-                                  _selectedIds.contains(item.clothesId);
-                              return Stack(
-                                children: [
-                                  Positioned.fill(
-                                    child: ClothCard(
-                                      item: item,
-                                      onTap: () => _selectionMode
-                                          ? _toggleSelectItem(item)
-                                          : _showItemDetail(item),
-                                    ),
-                                  ),
-                                  if (_selectionMode)
-                                    Positioned(
-                                      top: 8,
-                                      right: 8,
-                                      child: GestureDetector(
-                                        onTap: () => _toggleSelectItem(item),
-                                        child: CircleAvatar(
-                                          radius: 13,
-                                          backgroundColor: isSelected
-                                              ? AppColors.accent
-                                              : Colors.black38,
-                                          child: Icon(
-                                            isSelected
-                                                ? Icons.check
-                                                : Icons.add,
-                                            size: 16,
-                                            color: Colors.white,
-                                          ),
-                                        ),
+                              const SizedBox(height: 60),
+                              Icon(
+                                filtered
+                                    ? Icons.filter_alt_off_outlined
+                                    : Icons.checkroom_outlined,
+                                size: 56,
+                                color: AppColors.textMuted,
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                filtered
+                                    ? '조건에 맞는 의류가 없습니다.'
+                                    : '등록된 의류가 없습니다. 사진을 추가해 보세요.',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              Center(
+                                child: filtered
+                                    ? OutlinedButton.icon(
+                                        icon: const Icon(Icons.refresh, size: 16),
+                                        label: const Text('필터 초기화'),
+                                        onPressed: () {
+                                          _searchTimer?.cancel();
+                                          _colorController.clear();
+                                          notifier.clearFilters();
+                                        },
+                                      )
+                                    : ElevatedButton.icon(
+                                        icon: const Icon(
+                                            Icons.add_a_photo_rounded,
+                                            size: 16),
+                                        label: const Text('옷 등록하기'),
+                                        onPressed: () {
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) =>
+                                                  const ClothesAddScreen(),
+                                            ),
+                                          );
+                                        },
                                       ),
-                                    ),
-                                ],
-                              );
-                            }),
-                  )),
-        if (_selectionMode)
-          SafeArea(
-            top: false,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                border: Border(top: BorderSide(color: AppColors.cardBorder)),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '선택됨: ${_selectedIds.length}벌',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          )
+                        : MasonryClosetGrid(
+                            items: state.items,
+                            selectionMode: _selectionMode,
+                            selectedIds: _selectedIds,
+                            onItemTap: (item) => _selectionMode
+                                ? _toggleSelectItem(item)
+                                : _showItemDetail(item),
+                            onItemSelectToggle: (item) =>
+                                _toggleSelectItem(item),
+                          ),
+                  ),
+          ),
+
+          // 7. Outfit Selection Bottom Action Bar
+          if (_selectionMode)
+            SafeArea(
+              top: false,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  border:
+                      Border(top: BorderSide(color: AppColors.cardBorder)),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '선택됨: ${_selectedIds.length}벌',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
                     ),
-                  ),
-                  FilledButton.icon(
-                    onPressed: _selectedIds.isEmpty
-                        ? null
-                        : () => _openSaveOutfitModal(state.items),
-                    icon: const Icon(Icons.save_outlined, size: 18),
-                    label: const Text('코디 저장 모달 열기'),
-                  ),
-                ],
+                    FilledButton.icon(
+                      onPressed: _selectedIds.isEmpty
+                          ? null
+                          : () => _openSaveOutfitModal(state.items),
+                      icon: const Icon(Icons.save_outlined, size: 18),
+                      label: const Text('코디 저장 모달 열기'),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-      ]),
+        ],
+      ),
     );
   }
 }

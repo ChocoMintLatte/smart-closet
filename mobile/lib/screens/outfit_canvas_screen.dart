@@ -233,8 +233,17 @@ class _OutfitSaveModalSheetState extends ConsumerState<OutfitSaveModalSheet> {
             const SizedBox(height: 12),
 
             // Selected clothes preview
+            Text(
+              '선택 의류 ${widget.selectedClothes.length}벌',
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 8),
             SizedBox(
-              height: 68,
+              height: 86,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: widget.selectedClothes.length,
@@ -242,16 +251,29 @@ class _OutfitSaveModalSheetState extends ConsumerState<OutfitSaveModalSheet> {
                 itemBuilder: (ctx, i) {
                   final item = widget.selectedClothes[i];
                   return Container(
-                    width: 68,
+                    width: 72,
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
                       color: const Color(0xFFF8FAFC),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: AppColors.cardBorder),
                     ),
-                    child: ClothesImageWidget(
-                      imagePath: item.displayImageUrl,
-                      fit: BoxFit.contain,
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: ClothesImageWidget(
+                            imagePath: item.displayImageUrl,
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          item.subCategory ?? item.category,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                      ],
                     ),
                   );
                 },

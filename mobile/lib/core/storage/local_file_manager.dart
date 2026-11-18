@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
@@ -9,7 +9,15 @@ import 'package:smart_closet/models/ai_analysis_result.dart';
 /// Local File Storage Manager for Smart Closet (Hybrid Local-First)
 /// Manages saving, reading, and deleting clothing photos inside the app sandbox directory.
 class LocalFileManager {
-  static final LocalFileManager instance = LocalFileManager._init();
+  static final LocalFileManager _defaultInstance = LocalFileManager._init();
+  static LocalFileManager? _testInstance;
+
+  static LocalFileManager get instance => _testInstance ?? _defaultInstance;
+
+  @visibleForTesting
+  static void setTestInstance(LocalFileManager? testInstance) {
+    _testInstance = testInstance;
+  }
   static const String clothesDirName = 'clothes';
   final Uuid _uuid = const Uuid();
 
