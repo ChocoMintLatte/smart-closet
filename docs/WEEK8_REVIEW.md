@@ -4,13 +4,14 @@
 - **검수 대상**:
   - `docs/WEEK8_DESIGN.md`, `docs/WEEK8_GEMINI_HANDOFF.md`
   - `mobile/lib/models/outfit.dart`
+  - `mobile/lib/core/network/api_service.dart`
   - `mobile/lib/providers/closet_provider.dart`
   - `mobile/lib/screens/outfit_canvas_screen.dart`
   - `mobile/lib/screens/weather_outfit_screen.dart`
   - `mobile/lib/screens/home_screen.dart`
   - `mobile/lib/screens/closet_screen.dart`
   - `mobile/test/week8_canvas_and_weather_test.dart`
-  - 실행 로그 (`week8_analyze.log`, `week8_flutter_test.log`, `week8_validation.log`)
+  - 실행 로그 (`week8_analyze.log`, `week8_flutter_test.log`, `week8_validation.log`, `week8_device_frametiming.log`, `week8_device_gfxinfo.log`)
 
 ---
 
@@ -26,8 +27,10 @@
 3. **무필터 옷장 피커 및 캔버스 조작 (`OutfitCanvasScreen`)**:
    - `ClosetNotifier.getAllUnfilteredClothes()`로 `ClosetScreen` 필터와 독립된 전체 옷장 피커 동작을 확인.
    - `아우터(z=30) > 상의(z=20) > 하의(z=10) > 신발(z=0)` 초기 계층, 드래그 `[0.08, 0.92]` 클램핑, 4방향 레이어 재정렬, 크기(`[0.5, 2.0]`), 회전(`[-0.785, 0.785]`), 초기화, 제거 및 수정 시 `outfit_weather` 스냅샷 불변성 검증 완료.
-4. **터치 타깃 및 반응형 접근성**:
+4. **터치 타깃, 경로 정규화 및 실기기/실API 검증**:
    - 캔버스 레이어·변형·추가 버튼 및 가상 기온 슬라이더 `±1°C` 버튼 모두 `>= 48×48dp` 충족, `360 / 412 / 768` 너비 및 `1.0 / 1.5` 글자 배율에서 overflow 0건 확인.
+   - `ApiService.normalizeBaseUrl()` 추가로 `--dart-define=API_BASE_URL`에 `/api/v1`이 생략되더라도 자동으로 보정하도록 개선(단위 테스트 포함).
+   - `Samsung SM-S926N` 실기기에서 `adb reverse tcp:8000 tcp:8000` 경유 로컬 FastAPI(`rembg` `200 OK`, 413ms, `#225CC5`), 외부 OpenWeatherMap 실API 키(`backend/.env`, gitignore 격리) 실호출(`Seoul 7.76°C` / 실기기 GPS `10.2°C`), 격리 DB(`smart_closet_bench.db`) 50벌 고속 스크롤 `FrameTiming`(257프레임 중 `99.22%` 60fps 충족, `ui p95=4.67ms`, `raster p95=4.11ms`)까지 모두 실측 검증 완료(기존 사용자 DB `smart_closet.db` 61,440B 보존 확인).
 
 ---
 
@@ -35,8 +38,8 @@
 
 | 검수 항목 | 결과 | 근거 |
 |---|---|---|
-| W8-01 인터랙티브 코디 캔버스(드래그/크기/회전/초기화/무필터 피커) | 통과 | `week8_canvas_and_weather_test.dart` W8-01 테스트 2건 통과 |
+| W8-01 인터랙티브 코디 캔버스(드래그/크기/회전/초기화/무필터 피커) | 통과 | `week8_canvas_and_weather_test.dart` W8-01 테스트 2건 + 실기기 캔버스 조작 확인 |
 | W8-02 레이어 z-index 정렬 및 배치 저장·복원/스냅샷 불변성 | 통과 | `week8_canvas_and_weather_test.dart` W8-02 라운드트립 및 4방향 재정렬 검증 통과 |
-| W8-03 가상 기온 슬라이더(`-15~35°C`, `±3.5°C`)·복합 필터·레이어 프리뷰 | 통과 | `week8_canvas_and_weather_test.dart` W8-03 테스트 2건 통과 |
-| W8-04 반응형(`360`, `412`, `768`)·배율(`1.0`, `1.5`)·`>=48dp`·진입점 | 통과 | `week8_canvas_and_weather_test.dart` W8-04 테스트 3건 + `ClosetScreen` 선택 바 E2E 통과 |
-| W8-05 정적 분석 0 이슈 및 전체 풀스택 회귀·실기기 기본 구동 통과 | 통과 | `.\run_tests.ps1` 272/272 통과 (`flutter analyze` 0 이슈, Flutter 132/132, Backend 138/138, SQL 2/2) 및 `SM-S926N` 실기기 `app-profile.apk` 구동·스크린샷 4건·`gfxinfo` 확보 (50벌 대량 스크롤·실키 API는 미검증 분리) |
+| W8-03 가상 기온 슬라이더(`-15~35°C`, `±3.5°C`)·복합 필터·레이어 프리뷰·실API | 통과 | `week8_canvas_and_weather_test.dart` W8-03 2건 + `ApiService.normalizeBaseUrl` + 실기기 `200 OK` (`10.2°C`) |
+| W8-04 반응형(`360`, `412`, `768`)·배율(`1.0`, `1.5`)·`>=48dp`·진입점·50벌 성능 | 통과 | `week8_canvas_and_weather_test.dart` 3건 + 실기기 50벌 `FrameTiming` (`ui p95=4.67ms`, `raster p95=4.11ms`) |
+| W8-05 정적 분석 0 이슈 및 전체 풀스택 회귀·실기기 E2E 완료 | 통과 | `.\run_tests.ps1` **273/273** 통과 (`flutter analyze` 0 이슈, Flutter 133/133, Backend 138/138, SQL 2/2) 및 `SM-S926N` 실기기 E2E·50벌 스크롤·실API 검증 완료 |

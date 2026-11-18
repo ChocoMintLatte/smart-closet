@@ -8,11 +8,16 @@ import '../../models/ai_analysis_result.dart';
 class ApiService {
   late final Dio _dio;
 
+  static String normalizeBaseUrl(String raw) {
+    final trimmed = raw.endsWith('/') ? raw.substring(0, raw.length - 1) : raw;
+    return trimmed.endsWith('/api/v1') ? trimmed : '$trimmed/api/v1';
+  }
+
   ApiService({Dio? dio}) {
     _dio = dio ??
         Dio(
           BaseOptions(
-            baseUrl: ApiConstants.baseUrl,
+            baseUrl: normalizeBaseUrl(ApiConstants.baseUrl),
             connectTimeout: const Duration(seconds: 10),
             sendTimeout: const Duration(seconds: 15),
             receiveTimeout: const Duration(seconds: 30),
