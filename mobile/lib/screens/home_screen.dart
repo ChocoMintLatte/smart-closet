@@ -352,6 +352,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 }).toList(),
               ),
             ],
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                key: ValueKey('open_canvas_from_rec_$index'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                ),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => OutfitCanvasScreen(
+                        initialItems: rec.items,
+                      ),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.layers_outlined, size: 18),
+                label: const Text('캔버스에서 코디하기'),
+              ),
+            ),
           ],
         ),
       ),

@@ -97,6 +97,9 @@ class ClosetNotifier extends StateNotifier<ClosetState> {
   Future<void> clearFilters() =>
       fetchClothes(category: null, season: null, color: null);
 
+  /// Returns the entire wardrobe without active UI filters (e.g. for OutfitCanvasScreen).
+  Future<List<ClothesItem>> getAllUnfilteredClothes() => _dao.getAll();
+
   Future<bool> _mutate(Future<int> Function() action) async {
     try {
       final count = await action();

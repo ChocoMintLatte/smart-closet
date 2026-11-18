@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/constants/app_colors.dart';
+import '../core/theme/app_theme.dart';
 import '../models/outfit.dart';
 import '../providers/closet_provider.dart';
 import '../providers/outfit_provider.dart';
 import '../providers/weather_provider.dart';
+import '../services/recommendation/temperature_suitability.dart';
 import '../widgets/clothes_image_widget.dart';
 import '../widgets/tag_chip.dart';
 import 'outfit_canvas_screen.dart';
@@ -41,6 +43,8 @@ class _WeatherOutfitScreenState extends ConsumerState<WeatherOutfitScreen> {
 
   int selectedIndex = 1; // Default to "현재 날씨"
   String _selectedCondition = '전체';
+  bool _useVirtualSlider = false;
+  double _virtualTemp = 18.0;
 
   @override
   void initState() {
@@ -51,19 +55,43 @@ class _WeatherOutfitScreenState extends ConsumerState<WeatherOutfitScreen> {
     });
   }
 
-  bool get _isShowingAll => tempBrackets[selectedIndex]["isAll"] == true;
+  bool get _isShowingAll =>
+      !_useVirtualSlider &&
+      selectedIndex >= 0 &&
+      selectedIndex < tempBrackets.length &&
+      tempBrackets[selectedIndex]["isAll"] == true;
 
   bool get _isCurrentWeatherTab =>
-      !_isShowingAll && tempBrackets[selectedIndex]["temp"] == null;
+      !_useVirtualSlider &&
+      selectedIndex >= 0 &&
+      selectedIndex < tempBrackets.length &&
+      !_isShowingAll &&
+      tempBrackets[selectedIndex]["temp"] == null;
 
   double? _currentTargetTemp() {
-    final weather = ref.read(weatherProvider).currentWeather;
-    if (tempBrackets[selectedIndex]["temp"] != null) {
+    if (_useVirtualSlider) {
+      return _virtualTemp;
+    }
+    if (selectedIndex >= 0 &&
+        selectedIndex < tempBrackets.length &&
+        tempBrackets[selectedIndex]["temp"] != null) {
       return (tempBrackets[selectedIndex]["temp"] as num).toDouble();
-    } else if (weather != null) {
+    }
+    final weather = ref.read(weatherProvider).currentWeather;
+    if (weather != null) {
       return weather.temperature;
     }
     return null;
+  }
+
+  void _updateVirtualTemperature(double nextTemp) {
+    final clamped = nextTemp.clamp(-15.0, 35.0).toDouble();
+    setState(() {
+      _useVirtualSlider = true;
+      selectedIndex = -1;
+      _virtualTemp = clamped;
+    });
+    _loadMatching();
   }
 
   void _loadMatching() {
@@ -223,7 +251,9 @@ class _WeatherOutfitScreenState extends ConsumerState<WeatherOutfitScreen> {
                     ),
                   ),
                 )
-              else
+              else ...[
+                _buildDetailCanvasPreview(outfit),
+                const SizedBox(height: 12),
                 SizedBox(
                   height: 96,
                   child: ListView.separated(
@@ -260,13 +290,16 @@ class _WeatherOutfitScreenState extends ConsumerState<WeatherOutfitScreen> {
                     },
                   ),
                 ),
+              ],
               const SizedBox(height: 16),
               FilledButton.icon(
+                style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: () => Navigator.pop(ctx, 'edit'),
                 icon: const Icon(Icons.edit_outlined),
                 label: const Text('코디 수정'),
               ),
               TextButton.icon(
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: () => Navigator.pop(ctx, 'delete'),
                 icon: const Icon(Icons.delete_outline),
                 label: const Text('코디 삭제'),
@@ -291,6 +324,184 @@ class _WeatherOutfitScreenState extends ConsumerState<WeatherOutfitScreen> {
     }
   }
 
+  Widget _buildDetailCanvasPreview(Outfit outfit) {
+    final sorted = List<OutfitItem>.from(outfit.items)
+      ..sort((a, b) {
+        final cmp = a.zIndex.compareTo(b.zIndex);
+        return cmp != 0
+            ? cmp
+            : a.clothes.clothesId.compareTo(b.clothes.clothesId);
+      });
+    const double previewBoxSize = 64.0;
+    return Container(
+      key: const ValueKey('outfit_detail_canvas_preview'),
+      height: 180,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final w = constraints.maxWidth;
+          final h = constraints.maxHeight;
+          final maxLeft = (w - previewBoxSize).clamp(0.0, double.infinity);
+          final maxTop = (h - previewBoxSize).clamp(0.0, double.infinity);
+          return Stack(
+            children: [
+              for (int i = 0; i < sorted.length; i++)
+                Builder(
+                  builder: (context) {
+                    final item = sorted[i];
+                    final defaults = OutfitItemInput.defaultPlacementForCategory(
+                      item.clothes.category,
+                      index: i,
+                    );
+                    final x = item.posX ?? defaults.x;
+                    final y = item.posY ?? defaults.y;
+                    final left =
+                        (x * w - previewBoxSize / 2).clamp(0.0, maxLeft);
+                    final top =
+                        (y * h - previewBoxSize / 2).clamp(0.0, maxTop);
+                    return Positioned(
+                      left: left,
+                      top: top,
+                      width: previewBoxSize,
+                      height: previewBoxSize,
+                      child: Transform.rotate(
+                        angle: item.rotation,
+                        child: Transform.scale(
+                          scale: item.scale,
+                          child: Container(
+                            padding: const EdgeInsets.all(3),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.9),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: AppColors.cardBorder),
+                            ),
+                            child: ClothesImageWidget(
+                              imagePath: item.clothes.displayImageUrl,
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildVirtualTempSliderCard(double horizontalPad) {
+    final bracket =
+        const TemperatureSuitabilityService().classifyBracket(_virtualTemp);
+    final minRange = (_virtualTemp - 3.5).toStringAsFixed(1);
+    final maxRange = (_virtualTemp + 3.5).toStringAsFixed(1);
+
+    return Container(
+      key: const ValueKey('virtual_temp_slider_card'),
+      margin: EdgeInsets.symmetric(horizontal: horizontalPad, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: _useVirtualSlider ? const Color(0xFFEFF6FF) : AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: _useVirtualSlider ? AppColors.accent : AppColors.cardBorder,
+          width: _useVirtualSlider ? 1.5 : 1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Text(
+                '가상 기온 슬라이더 탐색',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  bracket.label,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _useVirtualSlider
+                ? '가상 ${_virtualTemp.toStringAsFixed(1)}°C (±3.5°C: $minRange~$maxRange°C)'
+                : '슬라이더를 움직여 기온별 코디 탐색',
+            key: const ValueKey('virtual_temp_label'),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight:
+                  _useVirtualSlider ? FontWeight.w700 : FontWeight.w500,
+              color: _useVirtualSlider
+                  ? AppColors.accent
+                  : AppColors.textSecondary,
+            ),
+          ),
+          Row(
+            children: [
+              IconButton(
+                key: const ValueKey('virtual_temp_minus_button'),
+                tooltip: '기온 1도 낮추기',
+                style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+                icon: const Icon(Icons.remove_circle_outline),
+                onPressed: () => _updateVirtualTemperature(_virtualTemp - 1.0),
+              ),
+              Expanded(
+                child: Semantics(
+                  label: '가상 기온 조절 슬라이더',
+                  value: '${_virtualTemp.toStringAsFixed(1)}도',
+                  child: Slider(
+                    key: const ValueKey('virtual_temp_slider'),
+                    min: -15.0,
+                    max: 35.0,
+                    divisions: 100,
+                    label: '${_virtualTemp.toStringAsFixed(1)}°C',
+                    value: _virtualTemp.clamp(-15.0, 35.0),
+                    onChanged: _updateVirtualTemperature,
+                  ),
+                ),
+              ),
+              IconButton(
+                key: const ValueKey('virtual_temp_plus_button'),
+                tooltip: '기온 1도 높이기',
+                style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+                icon: const Icon(Icons.add_circle_outline),
+                onPressed: () => _updateVirtualTemperature(_virtualTemp + 1.0),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen<WeatherState>(weatherProvider, (previous, next) {
@@ -313,6 +524,8 @@ class _WeatherOutfitScreenState extends ConsumerState<WeatherOutfitScreen> {
 
     final outfitState = ref.watch(outfitProvider);
     final weather = ref.watch(weatherProvider).currentWeather;
+    final horizontalPad =
+        AppBreakpoints.horizontalPadding(MediaQuery.of(context).size.width);
     final displayList = _isShowingAll
         ? outfitState.outfits
         : outfitState.weatherMatchingOutfits;
@@ -323,6 +536,7 @@ class _WeatherOutfitScreenState extends ConsumerState<WeatherOutfitScreen> {
         actions: [
           IconButton(
             tooltip: "새 코디 만들기",
+            style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
             icon: const Icon(Icons.add_rounded),
             onPressed: () async {
               await Navigator.push(
@@ -342,7 +556,7 @@ class _WeatherOutfitScreenState extends ConsumerState<WeatherOutfitScreen> {
           // Current live temperature info
           if (weather != null)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: EdgeInsets.symmetric(horizontal: horizontalPad, vertical: 8),
               child: Text(
                 "현재 위치 기온: ${weather.temperature.toStringAsFixed(1)}°C (${weather.description})${weather.isDefaultLocation ? ' • 기본 위치(서울)' : ''}",
                 style: const TextStyle(
@@ -352,20 +566,34 @@ class _WeatherOutfitScreenState extends ConsumerState<WeatherOutfitScreen> {
               ),
             ),
 
+          // Virtual Temperature Slider Card
+          _buildVirtualTempSliderCard(horizontalPad),
+
           // Temperature Bracket Chips
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: EdgeInsets.symmetric(horizontal: horizontalPad, vertical: 6),
             child: Row(
               children: List.generate(tempBrackets.length, (idx) {
-                final isSelected = selectedIndex == idx;
+                final isSelected = !_useVirtualSlider && selectedIndex == idx;
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: TagChip(
                     label: tempBrackets[idx]["label"],
                     isSelected: isSelected,
                     onTap: () {
-                      setState(() => selectedIndex = idx);
+                      setState(() {
+                        _useVirtualSlider = false;
+                        selectedIndex = idx;
+                        final chipTemp = tempBrackets[idx]["temp"];
+                        if (chipTemp != null) {
+                          _virtualTemp =
+                              (chipTemp as num).toDouble().clamp(-15.0, 35.0);
+                        } else if (weather != null) {
+                          _virtualTemp =
+                              weather.temperature.clamp(-15.0, 35.0);
+                        }
+                      });
                       _loadMatching();
                     },
                   ),
@@ -378,7 +606,7 @@ class _WeatherOutfitScreenState extends ConsumerState<WeatherOutfitScreen> {
           if (!_isShowingAll)
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              padding: EdgeInsets.symmetric(horizontal: horizontalPad, vertical: 4),
               child: Row(
                 children: [
                   const Text(
@@ -392,13 +620,19 @@ class _WeatherOutfitScreenState extends ConsumerState<WeatherOutfitScreen> {
                   ..._conditionFilters.map((cond) {
                     return Padding(
                       padding: const EdgeInsets.only(right: 6),
-                      child: ChoiceChip(
-                        label: Text(cond, style: const TextStyle(fontSize: 12)),
-                        selected: _selectedCondition == cond,
-                        onSelected: (_) {
-                          setState(() => _selectedCondition = cond);
-                          _loadMatching();
-                        },
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: 48,
+                          minWidth: 48,
+                        ),
+                        child: ChoiceChip(
+                          label: Text(cond, style: const TextStyle(fontSize: 12)),
+                          selected: _selectedCondition == cond,
+                          onSelected: (_) {
+                            setState(() => _selectedCondition = cond);
+                            _loadMatching();
+                          },
+                        ),
                       ),
                     );
                   }),
@@ -411,45 +645,58 @@ class _WeatherOutfitScreenState extends ConsumerState<WeatherOutfitScreen> {
           // List of Outfits
           Expanded(
             child: displayList.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(32.0),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(
-                            Icons.wb_sunny_outlined,
-                            size: 54,
-                            color: AppColors.textMuted,
+                ? LayoutBuilder(
+                    builder: (context, constraints) {
+                      return SingleChildScrollView(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: constraints.maxHeight,
                           ),
-                          const SizedBox(height: 12),
-                          Text(
-                            _isShowingAll
-                                ? "저장된 코디가 없습니다."
-                                : (_isCurrentWeatherTab && weather == null
-                                    ? "현재 날씨 정보가 없습니다. 날씨를 먼저 조회하거나 기온 구간을 선택해 주세요."
-                                    : "해당 기온에 기록된 코디가 없습니다."),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: AppColors.textSecondary,
-                              fontSize: 16,
+                          child: Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24.0),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(
+                                    Icons.wb_sunny_outlined,
+                                    size: 54,
+                                    color: AppColors.textMuted,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    _isShowingAll
+                                        ? "저장된 코디가 없습니다."
+                                        : (_isCurrentWeatherTab &&
+                                                weather == null
+                                            ? "현재 날씨 정보가 없습니다. 날씨를 먼저 조회하거나 기온 구간을 선택해 주세요."
+                                            : "해당 기온에 기록된 코디가 없습니다."),
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: AppColors.textSecondary,
+                                      fontSize: 16,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  const Text(
+                                    "코디를 생성할 때 날씨를 함께 저장해 두면\n비슷한 날씨(±3.5℃)에 자동으로 찾아볼 수 있습니다!",
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: AppColors.textMuted,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                          const SizedBox(height: 6),
-                          const Text(
-                            "코디를 생성할 때 날씨를 함께 저장해 두면\n비슷한 날씨(±3.5℃)에 자동으로 찾아볼 수 있습니다!",
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: AppColors.textMuted,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                        ),
+                      );
+                    },
                   )
                 : ListView.separated(
-                    padding: const EdgeInsets.all(16),
+                    padding: EdgeInsets.all(horizontalPad),
                     itemCount: displayList.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 16),
                     itemBuilder: (context, idx) {
@@ -581,22 +828,30 @@ class _WeatherOutfitScreenState extends ConsumerState<WeatherOutfitScreen> {
                                   ),
                                 const SizedBox(height: 12),
                                 Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
-                                    ...List.generate(
-                                      outfit.rating,
-                                      (_) => const Icon(
-                                        Icons.star_rounded,
-                                        size: 16,
-                                        color: Colors.amber,
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: List.generate(
+                                        outfit.rating,
+                                        (_) => const Icon(
+                                          Icons.star_rounded,
+                                          size: 16,
+                                          color: Colors.amber,
+                                        ),
                                       ),
                                     ),
-                                    const Spacer(),
                                     if (outfit.weather?.recordedDate != null)
-                                      Text(
-                                        "기록: ${outfit.weather!.recordedDate}",
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          color: AppColors.textMuted,
+                                      Flexible(
+                                        child: Text(
+                                          "기록: ${outfit.weather!.recordedDate}",
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            color: AppColors.textMuted,
+                                          ),
                                         ),
                                       ),
                                   ],

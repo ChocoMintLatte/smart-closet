@@ -745,6 +745,7 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
             SafeArea(
               top: false,
               child: Container(
+                width: double.infinity,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 decoration: const BoxDecoration(
@@ -752,20 +753,67 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
                   border:
                       Border(top: BorderSide(color: AppColors.cardBorder)),
                 ),
-                child: Row(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Expanded(
-                      child: Text(
-                        '선택됨: ${_selectedIds.length}벌',
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
+                    Text(
+                      '선택됨: ${_selectedIds.length}벌',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
-                    FilledButton.icon(
-                      onPressed: _selectedIds.isEmpty
-                          ? null
-                          : () => _openSaveOutfitModal(state.items),
-                      icon: const Icon(Icons.save_outlined, size: 18),
-                      label: const Text('코디 저장 모달 열기'),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        OutlinedButton.icon(
+                          key: const ValueKey(
+                            'open_canvas_from_selection_button',
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                          ),
+                          onPressed: _selectedIds.isEmpty
+                              ? null
+                              : () async {
+                                  for (final item in state.items) {
+                                    if (_selectedItems
+                                        .containsKey(item.clothesId)) {
+                                      _selectedItems[item.clothesId] = item;
+                                    }
+                                  }
+                                  final saved = await Navigator.push<bool>(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => OutfitCanvasScreen(
+                                        initialItems:
+                                            _selectedItems.values.toList(),
+                                      ),
+                                    ),
+                                  );
+                                  if (!mounted) return;
+                                  if (saved == true) {
+                                    setState(() {
+                                      _selectionMode = false;
+                                      _selectedItems.clear();
+                                    });
+                                  }
+                                },
+                          icon: const Icon(Icons.layers_outlined, size: 18),
+                          label: const Text('캔버스 열기'),
+                        ),
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                          ),
+                          onPressed: _selectedIds.isEmpty
+                              ? null
+                              : () => _openSaveOutfitModal(state.items),
+                          icon: const Icon(Icons.save_outlined, size: 18),
+                          label: const Text('코디 저장 모달 열기'),
+                        ),
+                      ],
                     ),
                   ],
                 ),
