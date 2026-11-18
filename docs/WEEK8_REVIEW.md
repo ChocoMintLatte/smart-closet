@@ -39,4 +39,4 @@
 | W8-02 레이어 z-index 정렬 및 배치 저장·복원/스냅샷 불변성 | 통과 | `week8_canvas_and_weather_test.dart` W8-02 라운드트립 및 4방향 재정렬 검증 통과 |
 | W8-03 가상 기온 슬라이더(`-15~35°C`, `±3.5°C`)·복합 필터·레이어 프리뷰 | 통과 | `week8_canvas_and_weather_test.dart` W8-03 테스트 2건 통과 |
 | W8-04 반응형(`360`, `412`, `768`)·배율(`1.0`, `1.5`)·`>=48dp`·진입점 | 통과 | `week8_canvas_and_weather_test.dart` W8-04 테스트 3건 + `ClosetScreen` 선택 바 E2E 통과 |
-| W8-05 정적 분석 0 이슈 및 전체 풀스택 회귀 통과 | 통과 | `.\run_tests.ps1` 272/272 통과 (`flutter analyze` 0 이슈, Flutter 132/132, Backend 138/138, SQL 2/2). 실기기/실키 API는 미검증으로 분리 |
+| W8-05 정적 분석 0 이슈 및 전체 풀스택 회귀·실기기 기본 구동 통과 | 통과 | `.\run_tests.ps1` 272/272 통과 (`flutter analyze` 0 이슈, Flutter 132/132, Backend 138/138, SQL 2/2) 및 `SM-S926N` 실기기 `app-profile.apk` 구동·스크린샷 4건·`gfxinfo` 확보 (50벌 대량 스크롤·실키 API는 미검증 분리) |

@@ -1,6 +1,6 @@
 # 8주차 개발 결과 보고서 — 인터랙티브 코디 캔버스 & 날씨 맞춤 코디 뷰어
 
-> **검증 범위 요약**: 8주차 인터랙티브 드래그&드롭 코디 캔버스(`OutfitCanvasScreen`), 레이어/변형 영속화(`OutfitItem`), 가상 기온 슬라이더 날씨 코디 뷰어(`WeatherOutfitScreen`), 홈·옷장 캔버스 진입점을 구현하고 데스크톱 전체 회귀(`.\run_tests.ps1`: 백엔드 138건, SQL 시뮬레이션 2건, Flutter 정적 분석 0 이슈, Flutter 132건)를 100% 통과시켰으며, 물리 Android 기기/에뮬레이터 실구동 및 외부 상용 날씨 API 실호출은 환경 부재로 미검증 처리함.
+> **검증 범위 요약**: 8주차 인터랙티브 드래그&드롭 코디 캔버스(`OutfitCanvasScreen`), 레이어/변형 영속화(`OutfitItem`), 가상 기온 슬라이더 날씨 코디 뷰어(`WeatherOutfitScreen`), 홈·옷장 캔버스 진입점을 구현하고 데스크톱 전체 회귀(`.\run_tests.ps1`: 백엔드 138건, SQL 시뮬레이션 2건, Flutter 정적 분석 0 이슈, Flutter 132건)를 100% 통과시켰으며, **물리 Android 실기기(`Samsung SM-S926N`, Android 17 / API 37, `app-profile.apk`)에 직접 설치하여 콜드/웜 스타트, 홈·옷장·날씨 슬라이더·캔버스 드래그/확대/회전 동작, 스크린샷 4건 및 `dumpsys gfxinfo` 측정까지 검증 완료**함. (단, 50벌 대량 데이터 스크롤 및 외부 상용 OpenWeatherMap 실키/로컬 백엔드 실호출은 미검증으로 구분 유지.)
 
 ---
 
@@ -45,6 +45,19 @@
   3. SQL CRUD simulation: **PASS** (5/5)
   4. Flutter static analysis: **PASS** (0 issues)
   5. Flutter tests: **PASS** (132 passed)
+- **Android 실기기 검증 (`Samsung SM-S926N / <device-serial>`, Android 17 / API 37, 1440×3120)**:
+  - **빌드 & 설치**: `flutter build apk --profile --dart-define=API_BASE_URL=http://127.0.0.1:8000` (`app-profile.apk` 76.7MB, 264.9s) 및 `adb -s <device-serial> reverse tcp:8000 tcp:8000` + `adb install -r` 성공
+  - **앱 기동 (`am start -W`)**:
+    - 콜드 스타트 (`LaunchState: COLD`): `TotalTime: 674ms`, `WaitTime: 681ms`
+    - 웜 스타트 (`LaunchState: HOT`): `TotalTime: 101ms`, `WaitTime: 105ms`
+  - **실기기 화면/인터랙션 및 스크린샷 증거**:
+    - `phone_week8_home.png`: 홈 화면 비차단 오류 배너(백엔드 미기동 상태) 및 빠른 액션·추천 부족 안내(`하의 필요`) 확인
+    - `phone_week8_closet.png`: 기존 등록 의류(`반팔티`, White, 사계절) Masonry 그리드·12색 팔레트·필터 바 렌더링 확인
+    - `phone_week8_weather.png`: `WeatherOutfitScreen` 가상 기온 슬라이더 스와이프 + `+1°C` 버튼 조작 → `-3.5°C (±3.5°C: -7.0~0.0°C)` 및 `4℃ 이하 (한겨울 추위)` 배지 실시간 갱신 확인
+    - `phone_week8_canvas.png`: `OutfitCanvasScreen` 옷장 피커로 `반팔티` 추가 후 캔버스 드래그 이동, `확대`(120%), `오른쪽 회전`(+0.15 rad) 동작 확인 (기존 사용자 DB 보존을 위해 미저장 뒤로가기 종료)
+  - **프레임 통계 (`week8_device_gfxinfo.log`, `dumpsys gfxinfo`)**:
+    - Pipeline: `Skia (Vulkan)`
+    - Android `ViewRootImpl` 기준 `Total frames rendered: 10`, `Janky frames: 0 (0.00%)`, `50th: 5ms`, `90th/95th/99th: 6ms`, `GPU 95th: 2ms`
 
 ---
 
@@ -52,8 +65,8 @@
 
 | 구분 | 항목 | 구체적 원인 | 영향 | 해결 조건 | 후속 담당 |
 |---|---|---|---|---|---|
-| **미검증** | Android 실기기 / 에뮬레이터 실구동, 드래그 60fps 프레임 측정 및 실기기 스크린샷 | 호스트 PC에 연결된 물리 Android 기기/실행 중인 에뮬레이터가 없고 `<LOCALAPPDATA>\SmartCloset\toolchains` JDK 경로가 존재하지 않음 | 데스크톱 Flutter 위젯 테스트 환경에서의 드래그/레이아웃/반응형은 검증되었으나 실제 모바일 GPU/터치 화면 60fps 유지 여부는 미측정 | Android 기기 USB 디버깅 연결 또는 SDK/JDK/AVD 구성 후 `flutter run --profile` 프레임 프로파일링 | 9~10주차 통합 QA 단계 |
-| **미검증** | 외부 상용 OpenWeatherMap API 실호출 E2E | 로컬 격리 환경에 외부 유료 API 비밀키 미주입 | 날씨 조회/만료/재시도 동작은 Stub/Mock API로 검증됨 | 실서비스 키 주입 환경에서 스테이징 E2E 확인 | 9~10주차 통합 QA 단계 |
+| **미검증** | 실기기 50벌 대량 스크롤 및 Flutter DevTools 타임라인 60fps 측정 | 실기기 DB에 기존 의류 1벌만 존재했고, `dumpsys gfxinfo`는 Android `ViewRootImpl` 창 프레임(10건, 0 jank)만 기록하며 Flutter 내부 `SurfaceView` 타임라인을 직접 제공하지 않음 | 기본 UI 전환 및 1벌 드래그/슬라이더는 실기기에서 이상 없이 동작했으나 50벌 이미지 디코딩/스크롤 시의 Flutter GPU/UI 스레드 프레임 시간은 미측정 | 50벌 시드 투입 후 `flutter run --profile` + DevTools Performance 타임라인 측정 | 9~10주차 통합 QA 단계 |
+| **미검증** | 외부 상용 OpenWeatherMap API 실호출 및 실기기-로컬 FastAPI(`rembg`) 실연동 | 외부 유료 API 비밀키 미주입 및 실기기 테스트 당시 PC 로컬 FastAPI 서버 미기동 상태 | 날씨 조회/만료/재시도 동작은 Stub/Mock API로 검증됨 | 로컬 FastAPI 기동 + 유효 API Key 주입 환경에서 스테이징 E2E 확인 | 9~10주차 통합 QA 단계 |
 
 ---
 
