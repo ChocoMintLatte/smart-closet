@@ -25,7 +25,7 @@ import 'package:smart_closet/screens/weather_outfit_screen.dart';
 
 class _FakeWeatherApi extends ApiService {
   Future<Response> Function(double lat, double lon)? onGetWeather;
-  int recommendationCallCount = 0;
+  int weatherCallCount = 0;
 
   _FakeWeatherApi({this.onGetWeather});
 
@@ -34,25 +34,13 @@ class _FakeWeatherApi extends ApiService {
     double lat = 37.5665,
     double lon = 126.9780,
   }) async {
+    weatherCallCount++;
     if (onGetWeather != null) {
       return await onGetWeather!(lat, lon);
     }
     throw DioException(
       requestOptions: RequestOptions(path: '/weather/current'),
       type: DioExceptionType.connectionError,
-    );
-  }
-
-  @override
-  Future<Response> getTodayRecommendations({
-    required double temperature,
-    required double feelsLike,
-    required String condition,
-  }) async {
-    recommendationCallCount++;
-    throw DioException(
-      requestOptions: RequestOptions(path: '/recommendations/today'),
-      type: DioExceptionType.badResponse,
     );
   }
 }
@@ -177,8 +165,8 @@ void main() {
       expect(notifier.state.currentWeather!.isDefaultLocation, isTrue);
       expect(requestedLat, equals(37.5665));
       expect(requestedLon, equals(126.9780));
-      // Verify decoupled from recommendation API
-      expect(fakeApi.recommendationCallCount, equals(0));
+      // Only the weather proxy endpoint was invoked (no server recommendation API)
+      expect(fakeApi.weatherCallCount, equals(1));
     });
 
     test('refresh failure preserves previous weather as stale, and expired/stale weather is rejected for new outfit attachment', () async {

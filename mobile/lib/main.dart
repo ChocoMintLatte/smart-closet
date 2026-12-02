@@ -12,6 +12,10 @@ import 'screens/clothes_add_screen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Bound decoded image cache to avoid OOM when rendering 50+ transparent PNGs.
+  PaintingBinding.instance.imageCache.maximumSize = 120;
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 64 * 1024 * 1024;
+
   // 1. Initialize local SQLite database schema (Hybrid Local-First)
   try {
     await DatabaseHelper.instance.database;

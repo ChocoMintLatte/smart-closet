@@ -109,7 +109,7 @@ void main() {
 
     expect(find.text('의류 사진을 등록해 주세요'), findsOneWidget);
     expect(
-      find.text('※ 배경 제거를 위해 사진을 서버로 전송합니다. 서버에 영구 보관하지 않습니다.'),
+      find.text('※ 배경 제거와 색상 분석은 기기 내부에서 처리되며 사진이 외부 서버로 전송되지 않습니다.'),
       findsOneWidget,
     );
     expect(find.text('카메라'), findsOneWidget);
@@ -170,7 +170,7 @@ void main() {
     await tester.pump();
 
     expect(find.byType(CircularProgressIndicator), findsAtLeastNWidgets(1));
-    expect(find.text('서버에서 배경을 제거하고 색상을 분석하고 있습니다…'), findsOneWidget);
+    expect(find.text('기기에서 배경을 제거하고 색상을 분석하고 있습니다…'), findsOneWidget);
     expect(find.text('분석 취소'), findsOneWidget);
 
     fakeApi.delayCompleter!.complete(

@@ -60,20 +60,22 @@ class MasonryClosetGrid extends StatelessWidget {
 
           final isSelected = selectedIds.contains(item.clothesId);
           columnWidgets[targetCol].add(
-            Semantics(
-              sortKey: OrdinalSortKey(i.toDouble()),
-              child: KeyedSubtree(
-                key: ValueKey('closet_grid_item_${item.clothesId}'),
-                child: ClothCard(
-                  item: item,
-                  imageAspectRatio: ratio,
-                  isSelected: isSelected,
-                  selectionMode: selectionMode,
-                  fileManager: fileManager,
-                  onTap: () => onItemTap(item),
-                  onSelectToggle: onItemSelectToggle != null
-                      ? () => onItemSelectToggle!(item)
-                      : () => onItemTap(item),
+            RepaintBoundary(
+              child: Semantics(
+                sortKey: OrdinalSortKey(i.toDouble()),
+                child: KeyedSubtree(
+                  key: ValueKey('closet_grid_item_${item.clothesId}'),
+                  child: ClothCard(
+                    item: item,
+                    imageAspectRatio: ratio,
+                    isSelected: isSelected,
+                    selectionMode: selectionMode,
+                    fileManager: fileManager,
+                    onTap: () => onItemTap(item),
+                    onSelectToggle: onItemSelectToggle != null
+                        ? () => onItemSelectToggle!(item)
+                        : () => onItemTap(item),
+                  ),
                 ),
               ),
             ),

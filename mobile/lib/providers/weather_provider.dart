@@ -2,7 +2,6 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/location/location_service.dart';
 import '../core/network/api_service.dart';
-import '../models/recommendation_result.dart';
 import '../models/weather_data.dart';
 
 enum WeatherLoadStatus {
@@ -18,7 +17,6 @@ const _unchanged = Object();
 class WeatherState {
   final WeatherLoadStatus status;
   final WeatherData? currentWeather;
-  final List<RecommendedOutfit> todayRecommendations;
   final bool isLoading;
   final bool isUsingDefaultLocation;
   final LocationFailureReason? locationFailure;
@@ -28,7 +26,6 @@ class WeatherState {
   const WeatherState({
     this.status = WeatherLoadStatus.initial,
     this.currentWeather,
-    this.todayRecommendations = const [],
     this.isLoading = false,
     this.isUsingDefaultLocation = false,
     this.locationFailure,
@@ -62,7 +59,6 @@ class WeatherState {
   WeatherState copyWith({
     WeatherLoadStatus? status,
     Object? currentWeather = _unchanged,
-    List<RecommendedOutfit>? todayRecommendations,
     bool? isLoading,
     bool? isUsingDefaultLocation,
     Object? locationFailure = _unchanged,
@@ -74,7 +70,6 @@ class WeatherState {
       currentWeather: identical(currentWeather, _unchanged)
           ? this.currentWeather
           : currentWeather as WeatherData?,
-      todayRecommendations: todayRecommendations ?? this.todayRecommendations,
       isLoading: isLoading ?? this.isLoading,
       isUsingDefaultLocation:
           isUsingDefaultLocation ?? this.isUsingDefaultLocation,

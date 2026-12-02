@@ -6,6 +6,10 @@ import '../models/clothes_item.dart';
 import 'clothes_image_widget.dart';
 
 class ClothCard extends StatelessWidget {
+  static final Map<String, double> _aspectRatioCache = {};
+
+  static void clearAspectRatioCache() => _aspectRatioCache.clear();
+
   final ClothesItem item;
   final VoidCallback? onTap;
   final bool isSelected;
@@ -36,24 +40,36 @@ class ClothCard extends StatelessWidget {
       try {
         final files = fileManager ?? LocalFileManager.instance;
         final file = files.resolveFileSync(path);
-        if (file != null && file.existsSync() && file.lengthSync() >= 24) {
-          final raf = file.openSync();
-          try {
-            final header = raf.readSync(24);
-            if (header.length == 24 &&
-                header[0] == 0x89 &&
-                header[1] == 0x50 &&
-                header[2] == 0x4E &&
-                header[3] == 0x47) {
-              final bd = ByteData.sublistView(header);
-              final w = bd.getUint32(16, Endian.big);
-              final h = bd.getUint32(20, Endian.big);
-              if (w > 10 && h > 10) {
-                return (w / h).clamp(0.68, 1.25);
+        if (file != null && file.existsSync()) {
+          final stat = file.statSync();
+          final cacheKey = '${file.path}:${stat.size}:${stat.modified.millisecondsSinceEpoch}';
+          final cached = _aspectRatioCache[cacheKey];
+          if (cached != null) return cached;
+
+          if (stat.size >= 24) {
+            final raf = file.openSync();
+            try {
+              final header = raf.readSync(24);
+              if (header.length == 24 &&
+                  header[0] == 0x89 &&
+                  header[1] == 0x50 &&
+                  header[2] == 0x4E &&
+                  header[3] == 0x47) {
+                final bd = ByteData.sublistView(header);
+                final w = bd.getUint32(16, Endian.big);
+                final h = bd.getUint32(20, Endian.big);
+                if (w > 10 && h > 10) {
+                  final computed = (w / h).clamp(0.68, 1.25);
+                  if (_aspectRatioCache.length >= 256) {
+                    _aspectRatioCache.remove(_aspectRatioCache.keys.first);
+                  }
+                  _aspectRatioCache[cacheKey] = computed;
+                  return computed;
+                }
               }
+            } finally {
+              raf.closeSync();
             }
-          } finally {
-            raf.closeSync();
           }
         }
       } catch (_) {

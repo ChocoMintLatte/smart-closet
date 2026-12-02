@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/constants/app_colors.dart';
+import '../core/storage/local_backup_manager.dart';
 import '../models/recommendation_result.dart';
 import '../providers/recommendation_provider.dart';
 import '../providers/weather_provider.dart';
+import '../widgets/backup_restore_sheet.dart';
 import '../widgets/clothes_image_widget.dart';
 import '../widgets/weather_badge.dart';
 import 'closet_screen.dart';
@@ -12,10 +14,12 @@ import 'outfit_canvas_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   final VoidCallback? onNavigateToCloset;
+  final LocalBackupManager? backupManager;
 
   const HomeScreen({
     super.key,
     this.onNavigateToCloset,
+    this.backupManager,
   });
 
   @override
@@ -416,6 +420,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       appBar: AppBar(
         title: const Text("Smart Closet"),
         actions: [
+          IconButton(
+            key: const ValueKey('backup_restore_button'),
+            tooltip: "백업 및 복원",
+            icon: const Icon(Icons.backup_outlined),
+            onPressed: () {
+              showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                builder: (_) => BackupRestoreSheet(
+                  backupManager: widget.backupManager,
+                ),
+              );
+            },
+          ),
           IconButton(
             tooltip: "날씨 새로고침",
             icon: const Icon(Icons.refresh_rounded),

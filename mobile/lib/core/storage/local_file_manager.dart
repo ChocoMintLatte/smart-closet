@@ -31,6 +31,19 @@ class LocalFileManager {
       : _documentsDirectory = directory,
         _docsDirPath = directory.path;
 
+  /// Returns the app documents root directory (or injected test directory).
+  Future<Directory> getDocumentsDirectory() async {
+    final docsDir =
+        _documentsDirectory ?? await getApplicationDocumentsDirectory();
+    _docsDirPath = docsDir.path;
+    return docsDir;
+  }
+
+  /// Clears cached clothes directory handle after directory swaps (e.g. restore).
+  void resetCache() {
+    _clothesDirectory = null;
+  }
+
   /// Initialize and ensure the clothes storage directory exists in the app sandbox
   Future<Directory> init() async {
     final docsDir =

@@ -101,6 +101,9 @@ class WeatherData {
     if (!temp.isFinite || !feels.isFinite) {
       throw const FormatException('Non-finite temperature values');
     }
+    if (temp < -60.0 || temp > 65.0 || feels < -80.0 || feels > 80.0) {
+      throw const FormatException('Weather metrics out of physical bounds');
+    }
 
     final conditionRaw = json['weather_condition'];
     if (conditionRaw is! String || conditionRaw.trim().isEmpty) {
@@ -126,8 +129,8 @@ class WeatherData {
       throw const FormatException('Missing or non-numeric wind_speed');
     }
     final windSpeed = windRaw.toDouble();
-    if (windSpeed < 0) {
-      throw const FormatException('Negative wind_speed is invalid');
+    if (windSpeed < 0 || windSpeed > 150.0) {
+      throw const FormatException('Wind speed out of valid range (0..150 m/s)');
     }
 
     final bracketRaw = json['temperature_bracket'];

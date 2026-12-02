@@ -56,3 +56,6 @@ local.properties
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Personal / Submission PDFs
+docs/*.pdf

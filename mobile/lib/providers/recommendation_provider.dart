@@ -219,6 +219,9 @@ class RecommendationNotifier extends StateNotifier<RecommendationState> {
     WeatherState? weatherState,
   }) async {
     TemperatureSuitabilityService.validateFiniteTemperature(temp);
+    if (temp < -50.0 || temp > 50.0) {
+      throw ArgumentError.value(temp, 'temp', '기온은 -50°C에서 50°C 사이여야 합니다.');
+    }
     state = state.copyWith(
       manualTemperature: temp,
       isUsingManualTemperature: true,

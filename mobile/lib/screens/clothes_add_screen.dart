@@ -225,7 +225,7 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
 
     setState(() {
       _state = AddScreenState.analyzing;
-      _statusMessage = '서버에서 배경을 제거하고 색상을 분석하고 있습니다…';
+      _statusMessage = '기기에서 배경을 제거하고 색상을 분석하고 있습니다…';
     });
 
     try {
@@ -313,6 +313,13 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
         });
         _message('AI 분석에 실패했습니다. 원본 사진으로 등록할 수 있습니다.');
       }
+    } on FormatException catch (e) {
+      if (_requestGeneration != currentGen || !mounted) return;
+      setState(() {
+        _state = AddScreenState.manual;
+        _statusMessage = e.message;
+      });
+      _message(e.message);
     } catch (e) {
       if (_requestGeneration != currentGen || !mounted) return;
       setState(() {
@@ -595,9 +602,9 @@ class _ClothesAddScreenState extends ConsumerState<ClothesAddScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        // Notice on photo transmission
+        // Notice on on-device processing
         Text(
-          '※ 배경 제거를 위해 사진을 서버로 전송합니다. 서버에 영구 보관하지 않습니다.',
+          '※ 배경 제거와 색상 분석은 기기 내부에서 처리되며 사진이 외부 서버로 전송되지 않습니다.',
           style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
           textAlign: TextAlign.center,
         ),

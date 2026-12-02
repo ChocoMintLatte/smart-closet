@@ -390,7 +390,19 @@ void main() {
       expect(find.byKey(const ValueKey('closet_result_count')), findsOneWidget);
       expect(find.text('총 3벌'), findsOneWidget);
 
-      // Tap season chip '여름'
+      // Tap category chip '상의' to select, then tap again to deselect
+      final topChip = find.widgetWithText(TagChip, '상의').first;
+      await tester.tap(topChip);
+      await tester.pumpAndSettle();
+      expect(find.text('총 2벌'), findsOneWidget);
+      expect(find.byKey(const ValueKey('active_filter_category')), findsOneWidget);
+
+      await tester.tap(topChip);
+      await tester.pumpAndSettle();
+      expect(find.text('총 3벌'), findsOneWidget);
+      expect(find.byKey(const ValueKey('active_filter_category')), findsNothing);
+
+      // Tap season chip '여름' to select, then tap again to deselect
       final summerChip = find.byKey(const ValueKey('season_filter_chip_여름'));
       expect(summerChip, findsOneWidget);
       await tester.tap(summerChip);
@@ -400,7 +412,15 @@ void main() {
       expect(find.byKey(const ValueKey('active_filter_season')), findsOneWidget);
       expect(find.text('여름 린넨 셔츠'), findsOneWidget);
 
-      // Tap active filter removal chip to clear season filter
+      await tester.tap(summerChip);
+      await tester.pumpAndSettle();
+      expect(find.text('총 3벌'), findsOneWidget);
+      expect(find.byKey(const ValueKey('active_filter_season')), findsNothing);
+
+      // Re-select season chip and tap active filter removal chip to clear season filter
+      await tester.tap(summerChip);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('active_filter_season')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('active_filter_season')));
       await tester.pumpAndSettle();
 

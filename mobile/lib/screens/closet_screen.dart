@@ -483,7 +483,8 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
                     isSelected: isSelected,
                     showCheckmark: isSelected && category != '전체',
                     onTap: () => notifier.fetchClothes(
-                      category: category == '전체' ? null : category,
+                      category:
+                          (category == '전체' || isSelected) ? null : category,
                     ),
                   ),
                 );
@@ -507,7 +508,7 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
                     isSelected: isSelected,
                     showCheckmark: isSelected && season != '전체',
                     onTap: () => notifier.fetchClothes(
-                      season: season == '전체' ? null : season,
+                      season: (season == '전체' || isSelected) ? null : season,
                     ),
                   ),
                 );

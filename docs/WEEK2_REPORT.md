@@ -103,7 +103,7 @@ flowchart TD
 1. **Python 3.10 & `uv` 툴체인**:
    - 초고속 패키지 관리자 `uv` 설치 및 격리된 Python 3.10 가상환경(`backend/.venv`) 구성 완료.
 2. **Flutter SDK 설치 및 시스템 환경 구성**:
-   - **Flutter SDK v3.47.5 (channel stable)** 및 **Dart SDK v3.13.4**를 `<FLUTTER_SDK>\bin`에 설치하고 Windows 사용자 `PATH`에 영구 등록 완료.
+   - **Flutter SDK v3.47.5 (channel stable)** 및 **Dart SDK v3.13.4**를 `<FLUTTER_SDK>\\bin`에 설치하고 Windows 사용자 `PATH`에 영구 등록 완료.
    - `flutter pub get` 및 에셋 디렉터리(`mobile/assets/images`, `icons`) 정비 완료.
 3. **웹 기반 대화형 비주얼 대시보드 (`/dashboard`)**:
    - URL: `http://localhost:8000/dashboard`

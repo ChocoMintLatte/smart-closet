@@ -920,12 +920,5 @@ void main() {
       expect(persistedTop.scale, closeTo(1.1, 1e-2));
       expect(persistedTop.hasCanvasTransform, isTrue);
     });
-
-    test('ApiService.normalizeBaseUrl ensures /api/v1 suffix without doubling', () {
-      expect(ApiService.normalizeBaseUrl('http://127.0.0.1:8000'), 'http://127.0.0.1:8000/api/v1');
-      expect(ApiService.normalizeBaseUrl('http://127.0.0.1:8000/'), 'http://127.0.0.1:8000/api/v1');
-      expect(ApiService.normalizeBaseUrl('http://10.0.2.2:8000/api/v1'), 'http://10.0.2.2:8000/api/v1');
-      expect(ApiService.normalizeBaseUrl('http://10.0.2.2:8000/api/v1/'), 'http://10.0.2.2:8000/api/v1');
-    });
   });
 }

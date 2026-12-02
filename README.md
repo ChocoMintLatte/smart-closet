@@ -4,8 +4,18 @@
 
 ---
 
-## 현재 구현 상태 (2026-11-18, 8주차 인터랙티브 코디 캔버스 & 날씨 맞춤 코디 뷰어 완료)
+## 현재 구현 상태 (2026-12-02, 10주차 최종 릴리즈 빌드 · 종합 QA · 문서화 완료)
 
+- **10주차 최종 QA, 프로덕션 릴리즈 & 문서화**:
+  - **비정상 입력 방어 보강**: `MainActivity.kt` 빈 전경(`MLKIT_EMPTY`) 및 `maxDimension` 클램핑, `OnDeviceVisionService` 손상 이미지 `FormatException` 통일 및 `isTooDarkRgba` 저조도 판별(밝은 배경 위 검은 옷 오탐 방지), `ClothesAddScreen` 한국어 수동 전환 안내, `OnDeviceWeatherService`/`WeatherData`/`LocalBackupManager`/`recommendationProvider` 물리 기온 범위(`-60~65°C`, 수동 `-50~50°C`, 풍속 `0~150 m/s`) 검증, `BackupRestoreSheet` 외부 파일 삭제 가드.
+  - **Android 프로덕션 릴리즈 빌드**: `AndroidManifest.xml`(`스마트 옷장`, `READ_EXTERNAL_STORAGE` `maxSdkVersion="32"`), `build.gradle.kts` `key.properties` 릴리즈 서명 구성, `proguard-rules.pro` ML Kit R8 보존 규칙 적용, `app-release.apk` (`53.6 MB`) 및 `app-release.aab` (`52.6 MB`) 빌드·`apksigner` 서명 검증 완료.
+  - **통합 & 실기기 QA 검증**: `.\run_tests.ps1` (`flutter analyze` **0 issues**, Flutter 전체 테스트 **154 / 154 통과**), 물리 실기기(`Samsung SM-S926N`, Android 17 / API 37) `app-profile.apk` 50벌 스크롤(`총 50벌`, Cold `775ms`/Hot `132ms`) 및 `app-release.apk` 단독 설치(Cold `262ms`/Hot `88ms`, GPS+Open-Meteo `15.5°C`, 저조도 방어, 네이티브 ML Kit `mobile_bg_removal_v8.f16.tflite`, ZIP 백업/복원, `logcat` 무크래시) 검증 완료. 상세 결과: [10주차 보고서](docs/WEEK10_REPORT.md), [아키텍처 v3.0](docs/ARCHITECTURE.md), [사용자 매뉴얼](docs/USER_MANUAL.md), [5분 시연 시나리오](docs/DEMO_SCENARIO_5MIN.md).
+- **9주차 완전 온디바이스 전환 (Zero Backend Server)**:
+  - **온디바이스 배경제거 & 비전 태깅 (`MainActivity.kt` + `OnDeviceVisionService`)**: Android 네이티브 Google ML Kit Subject Segmentation(`MethodChannel`) + 기존 투명 누끼 이미지 보존 + 비안드로이드/폴백용 순수 Dart 외곽 플러드필 배경 제거, 순수 Dart K-Means 12색 대표 색상 추출 및 바운딩 박스 종횡비 카테고리 제안.
+  - **직접 날씨 연동 (`OnDeviceWeatherService`)**: Open-Meteo 공개 API 직접 호출(API 키·백엔드 프록시 불필요), WMO 날씨 코드 및 8대 기온 브라켓 매핑, 30분 인메모리 캐시.
+  - **로컬 ZIP 백업/복원 (`ZipArchive`, `LocalBackupManager`, `BackupRestoreSheet`)**: 외부 패키지 없는 순수 Dart PKZIP 코덱(CRC32·Zip Slip·Zip Bomb 방어), 4대 SQLite 테이블(`manifest.json`) 및 `clothes/` 이미지 상대경로 정규화 내보내기, 복원 전 무결성·외래키 사전 검증 및 실패 시 기존 DB·이미지 무손실 롤백, 홈 AppBar 백업/복원 시트 연동.
+  - **모바일 이미지 메모리 최적화**: `PaintingBinding.instance.imageCache` 상한(`120개 / 64MB`), `ClothesImageWidget` 위젯 크기 기반 `cacheWidth` 다운샘플링(종횡비 유지), `ClothCard` PNG 헤더 종횡비 캐시, `MasonryClosetGrid` `RepaintBoundary` 적용.
+  - **경량화 정리**: 커스텀 백엔드(`backend/`, `docker-compose.yml`), 레거시 Python 스크립트, 모바일 미사용 패키지(`camera`, `intl`, `flutter_svg`, `cupertino_icons`, `cached_network_image`) 제거. 상세 결과: [9주차 보고서](docs/WEEK9_REPORT.md).
 - **8주차 인터랙티브 코디 캔버스 & 날씨 맞춤 코디 뷰어**:
   - **자유 코디 캔버스 (`OutfitCanvasScreen`)**: 드래그&드롭 의류 자유 배치(`posX`, `posY` 정규화 클램핑), 4방향 레이어 순서(`맨 뒤로`/`뒤로`/`앞으로`/`맨 앞으로`, `z_index` 관리), 크기(`0.5~2.0x`)·회전·위치 초기화·개별 제거, `ClosetNotifier.getAllUnfilteredClothes()` 기반 무필터 전체/카테고리 피커, SQLite v2 `outfit_clothes` 하위 호환 배치 저장·복원 및 수정 시 기존 `outfit_weather` 스냅샷 불변 보존.
   - **날씨 맞춤 코디 뷰어 (`WeatherOutfitScreen`)**: `-15.0°C ~ 35.0°C` 가상 기온 슬라이더(`0.5°C` 단위) 및 `±1°C` 증감 버튼, 실시간 8대 기온 구간 배지 및 `±3.5°C` 범위 탐색, 기상 상태(`Clear`, `Clouds`, `Rain`, `Snow`) 복합 필터링, 상세 시트 내 캔버스 레이어 미리보기(`outfit_detail_canvas_preview`).
@@ -20,14 +30,12 @@
 - **5주차 날씨 프록시 및 30분 캐싱**: `GET /api/v1/weather/current` 위도·경도 유한성 및 범위(`-90~90`, `-180~180`) 검증, 구분 가능한 오류 코드(`INVALID_COORDINATES`, `WEATHER_API_KEY_MISSING`, `WEATHER_UPSTREAM_AUTH_ERROR`, `WEATHER_RATE_LIMITED`, `WEATHER_UPSTREAM_TIMEOUT`, `WEATHER_UPSTREAM_ERROR`), 소수점 둘째 자리 좌표 반올림 기반 30분(1,800초) 인메모리 캐시(최대 128개, 성공 응답 전용, 동시 요청 Single-Flight 병합, 관측 시각 `observed_at` 및 최초 조회 시각 `fetched_at` 보존, 서버 재시작 시 캐시 초기화), 빈틈없는 반열린 구간(`[low, high)`) 연속 8개 기온 브라켓 분류, 모의 날씨 폴백 제거 및 API 키 로그 노출 차단.
 - **5주차 모바일 위치·날씨 및 OOTD 로컬 아카이빙**: `LocationService`(GPS 권한 거부/영구 거부/위치 서비스 꺼짐/타임아웃 처리 및 서울 기본 위치 조회·표시), 날씨 조회와 서버 추천 API 호출 분리, `stale`(갱신 실패 시 이전 데이터 표시)·30분 유효기간 만료 판정(만료/오래된 날씨 자동 저장 차단), `OutfitDao` 단일 트랜잭션 저장·수정·삭제, 날씨 스냅샷 불변성 및 ‘날씨 없이 저장’ 지원, 기준 기온 `±3.5℃`(양 끝 포함) 로컬 과거 코디 조회 및 날씨 상태 필터, 코디 삭제 시 의류·사진 보존 및 의류 삭제 시 코디 유지 안내. 상세 결과: [5주차 설계서](docs/WEEK5_DESIGN.md), [5주차 보고서](docs/WEEK5_REPORT.md).
 - **4주차 AI 파이프라인 및 모바일 연동**: 실제 `rembg` (U-Net) 세션 사전 로드 및 단일 슬롯 추론 락(`InferenceSlotManager`), 입력 검증(최대 15MB, 20M px, 1080px 다운스케일, EXIF 회전 정규화), K-Means(k=3, seed=42) 12색 대표 색상 및 16진수 HEX 매핑, 바운딩 박스 종횡비 기반 참고 카테고리 제안, 통합 무상태 오류 계약(`400/413/415/422/500/503`), SQLite v1→v2 마이그레이션. 상세 결과: [4주차 보고서](docs/WEEK4_REPORT.md).
-- **범위 한정**: 9주차 로컬 데이터 백업/복원(JSON/ZIP) 및 이미지 메모리 최적화는 9주차 계획에 따라 진행됩니다. 물리 Android 기기(`Samsung SM-S926N`, Android 17 / API 37)에서 `app-profile.apk` 기동(Cold 674ms / Warm 101ms) 및 7~8주차 4개 핵심 화면·터치 조작·스크린샷(`phone_week8_*.png`)은 검증되었으나, 50벌 대량 스크롤 Flutter DevTools 타임라인 및 외부 상용 날씨 API·원격 `rembg` 실호출은 미검증 상태로 유지됩니다.
+## 📌 최종 구현 기능 요약
 
-## 📌 최종 목표 기능 (미구현 항목 포함)
-
-1. **디지털 옷장 및 AI 누끼 분리 (Background Removal)**
+1. **디지털 옷장 및 온디바이스 AI 누끼 분리 (Background Removal)**
    - 스마트폰 카메라 촬영 또는 갤러리 업로드
-   - `rembg` (U-Net) 기반으로 배경을 깔끔하게 제거하여 투명 PNG로 카탈로그화
-   - 대분류(상의, 하의, 아우터, 신발 등) 및 상세 필터링 제공
+   - Android Google ML Kit Subject Segmentation + 순수 Dart 플러드필 폴백으로 서버 전송 없이 배경을 투명 PNG로 카탈로그화
+   - 대분류(상의, 하의, 아우터, 신발 등) 및 다중 필터링·1:1 페어링 추천 제공
 2. **AI 의류 속성 감지 및 간편 보정**
    - 카테고리, 대표 색상, 계절감, 원단 소재, 패턴 자동 감지
    - 사용자가 원클릭으로 수정 및 검토하여 등록
@@ -45,11 +53,9 @@
 
 ## 🛠️ 기술 스택
 
-- **Backend**: Python 3.10+, FastAPI, SQLAlchemy 2.0, Pydantic v2, Uvicorn
-- **AI & CV**: rembg (Background removal), Pillow, OpenCV, NumPy
-- **Database**: 모바일 SQLite (`sqflite`). 백엔드에 기존 서버 CRUD용 SQLAlchemy/SQLite 코드가 남아 있으며, Docker Compose에는 PostgreSQL 서비스가 없습니다.
-- **Frontend / Mobile**: Flutter 3.x (Dart), flutter_riverpod, dio, camera, image_picker, geolocator
-- **인프라 & 배포**: Docker, Docker Compose
+- **Mobile / On-Device**: Flutter 3.x (Dart), `flutter_riverpod`, `sqflite`, `dio`, `image_picker`, `geolocator`
+- **On-Device AI & Weather**: Android Google ML Kit Subject Segmentation + 순수 Dart 플러드필/K-Means 비전 엔진, Open-Meteo Public API (API 키 불필요)
+- **Database & Backup**: 모바일 온디바이스 SQLite (`sqflite`) + 순수 Dart PKZIP (`.zip`) 로컬 백업/복원
 
 ---
 
@@ -57,79 +63,28 @@
 
 ```text
 smart-closet/
-├── backend/                  # FastAPI 백엔드 서버
-│   ├── app/
-│   │   ├── api/v1/           # REST API 엔드포인트
-│   │   ├── core/             # 환경 설정, DB 세션, 보안/JWT
-│   │   ├── models/           # SQLAlchemy DB 테이블 모델
-│   │   ├── schemas/          # Pydantic 요청/응답 스키마
-│   │   ├── services/         # 배경제거, AI속성분석, 날씨, 추천 엔진
-│   │   └── main.py           # FastAPI 진입점
-│   ├── tests/                # 단위/통합 테스트
-│   ├── Dockerfile
-│   ├── requirements.txt
-│   └── .env.example
-├── mobile/                   # Flutter 크로스 플랫폼 모바일 앱
+├── mobile/                   # 100% 온디바이스 Flutter 모바일 앱
+│   ├── android/              # Android ML Kit Subject Segmentation 네이티브 채널
 │   ├── lib/
-│   │   ├── core/             # 네트워크, 테마, 상수
+│   │   ├── core/             # 로컬 SQLite DAO, ZIP 백업/복원, 위치, 테마, 상수
 │   │   ├── models/           # 데이터 모델
 │   │   ├── providers/        # Riverpod 상태 관리
 │   │   ├── screens/          # 화면 UI (홈, 옷장, 촬영, 코디 캔버스, 날씨 뷰어)
+│   │   ├── services/         # 온디바이스 비전, 추천 엔진, Open-Meteo 날씨 서비스
 │   │   ├── widgets/          # 재사용 가능한 UI 컴포넌트
 │   │   └── main.dart         # Flutter 진입점
+│   ├── test/                 # 단위, 위젯, E2E 통합 테스트
 │   └── pubspec.yaml
-├── docs/                     # 시스템 문서
-│   ├── WEEK1_REPORT.md       # 1주차 구현 결과 보고서
-│   ├── REQUIREMENTS.md       # 기능/비기능 요구사항 정의서
-│   ├── ARCHITECTURE.md       # 아키텍처 및 파이프라인
-│   ├── ERD.md                # 데이터베이스 ERD
-│   ├── API_SPEC.md           # API 명세서
-│   └── IMPLEMENTATION_PLAN_10WEEKS.md # 10주 구현 로드맵 (WBS)
-├── docker-compose.yml        # Backend 컨테이너 환경
-└── README.md
+├── docs/                     # 시스템 설계 및 주차별 보고서
+├── scripts/                  # Android 에뮬레이터 실행 스크립트
+└── run_tests.ps1             # Flutter 정적 분석 및 전체 테스트 실행기
 ```
 
 ---
 
 ## 🚀 빠른 시작 가이드 (Quick Start)
 
-### 1. 백엔드 (FastAPI) 로컬 실행
-
-```bash
-cd backend
-
-# 가상환경 생성 및 활성화
-python -m venv venv
-# Windows:
-venv\Scripts\activate
-# macOS/Linux:
-# source venv/bin/activate
-
-# 필수 패키지 설치
-pip install -r requirements.txt
-
-# 환경 변수 설정
-cp .env.example .env
-
-# 로컬 개발 서버 구동 (기본 SQLite 연동)
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-```
-- Swagger UI API 문서 확인: `http://localhost:8000/docs`
-- 헬스 체크 확인 (AI 모델 준비 상태):
-  ```bash
-  curl http://localhost:8000/health
-  # 응답: {"status":"healthy","rembg_available":true,"ai_ready":true,"model":"u2net"}
-  ```
-
-### 2. Docker Compose로 전체 인프라 실행
-
-```bash
-# 루트 디렉터리에서 실행
-docker-compose up -d --build
-```
-- FastAPI 서버: `http://localhost:8000`
-
-### 3. 모바일 앱 (Flutter) 실행
+### 1. 모바일 앱 (Flutter) 실행
 
 ```bash
 cd mobile
@@ -141,37 +96,26 @@ flutter pub get
 flutter analyze
 flutter test
 
-# Android 에뮬레이터 또는 디바이스 실행 (에뮬레이터 호스트 주소 10.0.2.2)
-flutter run -d <device_id> --dart-define=API_BASE_URL=http://10.0.2.2:8000
+# Android 에뮬레이터 또는 디바이스 실행 (별도 백엔드 서버 불필요)
+flutter run -d <device_id>
+
+# 프로덕션 Android 릴리즈 빌드 (APK / AppBundle)
+flutter build apk --release
+flutter build appbundle --release
 ```
 
-> **참고**: 안드로이드 에뮬레이터에서 호스트 머신의 FastAPI(`localhost:8000`)에 접근할 때는 `http://10.0.2.2:8000`을 사용합니다. 실기기 연결 시에는 PC의 로컬 네트워크 IP(예: `http://192.168.x.x:8000`)를 지정합니다.
+### 2. Windows 통합 검증
 
-### 4. 4주차 AI 파이프라인 벤치마크 실행
-
-서버 기동 후 12종 표준 의류 합성 이미지 및 실제 추론 성능/품질을 평가할 수 있습니다.
-
-```powershell
-python scripts/benchmark_week4.py --url http://127.0.0.1:8000 --runs 3
-```
-
-### 5. 6주차 온디바이스 추천 엔진 벤치마크 실행
-
-15벌 및 50벌 고정 데이터셋에 대한 예열 20회, 반복 200회 순수 엔진 계산 시간과 UI 렌더링 지연을 측정합니다.
-
-```powershell
-cd mobile
-flutter test --no-pub test/recommendation_benchmark_test.dart
-```
-
-### 6. Windows 통합 검증
-
-백엔드 의존성과 Flutter 패키지를 설치한 뒤 프로젝트 루트에서 실행합니다.
+프로젝트 루트에서 실행합니다.
 
 ```powershell
 .\run_tests.bat
 ```
 
-실행기는 `backend/.venv/Scripts/python.exe`가 있으면 사용하고, 없으면 PATH의 `python`을 사용합니다. 다른 가상환경은 `run_tests.bat -PythonCommand <python.exe 경로>`로 지정할 수 있습니다. Flutter와 Git은 PATH 또는 사용자 기본 설치 경로에서 찾습니다.
+Flutter 정적 분석(`flutter analyze --no-pub`)과 전체 온디바이스/위젯/DAO 테스트(`flutter test --no-pub`)를 실행합니다. 실패가 하나라도 있으면 종료 코드 1을 반환합니다.
 
-백엔드 테스트, 임시 DB의 Python SQL 시뮬레이션, Flutter 정적 분석, 실제 Dart DAO/파일/상태 관리/화면 테스트를 실행합니다. 실패가 하나라도 있으면 종료 코드 1을 반환합니다. Python 시뮬레이션은 모바일 앱 검증을 대체하지 않으며, 프로젝트의 기존 샘플 DB를 덮어쓰지 않습니다.
+### 3. 최종 문서
+- [시스템 아키텍처 (v3.0)](docs/ARCHITECTURE.md)
+- [사용자 매뉴얼](docs/USER_MANUAL.md)
+- [5분 최종 시연 시나리오](docs/DEMO_SCENARIO_5MIN.md)
+- [10주차 최종 결과 보고서](docs/WEEK10_REPORT.md)
